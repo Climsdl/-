@@ -13,24 +13,37 @@ export default function App() {
   const [activeId, setActiveId] = useState(null)
   const [view, setView] = useState('dashboard')
   const [parsed, setParsed] = useState(null)
+  const [hydrating, setHydrating] = useState(true)
+  const [startupError, setStartupError] = useState('')
 
   useEffect(() => {
     let cancelled = false
     ;(async () => {
-      const idbRows = await listResumes()
-      if (cancelled) return
-      if (idbRows.length > 0) {
-        clearStoredResumes()
-        setResumes(idbRows)
-        return
-      }
-      const localRows = loadResumes()
-      if (localRows.length > 0) {
-        for (const row of localRows) {
-          await saveResume(row)
+      try {
+        const idbRows = await listResumes()
+        if (cancelled) return
+        const localRows = loadResumes()
+        if (idbRows.length > 0) {
+          const idbIds = new Set(idbRows.map((row) => row.id))
+          const missing = localRows.filter((row) => !idbIds.has(row.id))
+          for (const row of missing) {
+            await saveResume(row)
+          }
+          clearStoredResumes()
+          if (!cancelled) setResumes(await listResumes())
+          return
         }
-        clearStoredResumes()
-        if (!cancelled) setResumes(localRows)
+        if (localRows.length > 0) {
+          for (const row of localRows) {
+            await saveResume(row)
+          }
+          clearStoredResumes()
+          if (!cancelled) setResumes(localRows)
+        }
+      } catch {
+        if (!cancelled) setStartupError('本地数据加载失败，请重试')
+      } finally {
+        if (!cancelled) setHydrating(false)
       }
     })()
     return () => {
@@ -85,6 +98,10 @@ export default function App() {
     }
   }
 
+  if (hydrating) {
+    return <main className="app-loading">{startupError || '正在加载本地简历…'}</main>
+  }
+
   return (
     <>
       <div className={view === 'import' ? '' : 'hidden-view'}>
@@ -115,7 +132,7 @@ export default function App() {
           <Dashboard
             resumes={resumes}
             onImport={() => setView('import')}
-            onCreate={() => { handleCreate(); setView('builder') }}
+            onCreate={(templateId) => { handleCreate(templateId); setView('builder') }}
             onOpen={setActiveId}
             onDelete={handleDelete}
             onDuplicate={handleDuplicate}

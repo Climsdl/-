@@ -6,6 +6,10 @@ export function parseText(text) {
 }
 
 export async function parseWord(file) {
+  const name = String(file?.name || '')
+  if (/\.doc$/i.test(name)) {
+    throw new Error('暂不支持旧版 .doc 文件，请转换为 .docx 后再上传')
+  }
   const mammoth = await import('mammoth/mammoth.browser')
   const arrayBuffer = await file.arrayBuffer()
   const result = await mammoth.extractRawText({ arrayBuffer })
@@ -18,11 +22,15 @@ export async function parsePdf(file) {
   pdfjs.GlobalWorkerOptions.workerSrc = worker.default
   const arrayBuffer = await file.arrayBuffer()
   const doc = await pdfjs.getDocument({ data: arrayBuffer }).promise
-  const pages = []
-  for (let i = 1; i <= doc.numPages; i += 1) {
-    const page = await doc.getPage(i)
-    const content = await page.getTextContent()
-    pages.push(content.items.map((item) => item.str).join(' '))
+  try {
+    const pages = []
+    for (let i = 1; i <= doc.numPages; i += 1) {
+      const page = await doc.getPage(i)
+      const content = await page.getTextContent()
+      pages.push(content.items.map((item) => item.str).join(' '))
+    }
+    return parseText(pages.join('\n'))
+  } finally {
+    await doc.destroy()
   }
-  return parseText(pages.join('\n'))
 }

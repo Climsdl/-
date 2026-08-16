@@ -8,4 +8,12 @@ describe('parsers', () => {
     expect(result).toContain('姓名：张三')
     expect(result).toContain('教育经历：清华大学')
   })
+
+  it('normalizes line endings and full-width spaces exactly', () => {
+    expect(parseText('\u3000a\r\nb\u3000 ')).toBe('a\nb')
+  })
+
+  it('returns empty string for blank input', () => {
+    expect(parseText('   \u3000 \r\n')).toBe('')
+  })
 })

@@ -4,7 +4,7 @@
 
 **Goal:** 将现有前端原型改造成本机运行的代客简历工具，支持文字/Word/PDF 导入、AI 解析、三套 WPS 风格模板、照片、AI 优化和 PDF 导出。
 
-**Architecture:** 纯前端 React + Vite 单页应用。资料解析、AI 调用和导出全部在浏览器完成，数据存 IndexedDB；DeepSeek 通过 Vite 本地代理调用，API Key 只放在 `.env.local`。
+**Architecture:** 纯前端 React + Vite 单页应用。资料解析、AI 调用和导出全部在浏览器完成，数据存 IndexedDB；DeepSeek 通过 Vite 本地代理调用，API Key 以 `VITE_DEEPSEEK_API_KEY` 放在 `.env.local`；本工具仅本机私有使用，允许 Key 在本地前端可见。
 
 **Tech Stack:** React 18、Vite、mammoth、pdfjs-dist、html2pdf.js、IndexedDB、Vitest、fake-indexeddb。
 
@@ -76,7 +76,7 @@ src/
     "@vitejs/plugin-react": "^4.3.4",
     "fake-indexeddb": "^6.0.0",
     "vite": "^6.0.5",
-    "vitest": "^2.1.8"
+    "vitest": "^3.0.0"
   }
 }
 ```
@@ -127,7 +127,7 @@ export default defineConfig({
 VITE_DEEPSEEK_API_KEY=填写本机可用的 DeepSeek Key
 ```
 
-注意：真实 Key 只写本机文件，不提交 git。
+注意：真实 Key 只写入本机 `.env.local` 的 `VITE_DEEPSEEK_API_KEY`，不提交 git；本工具仅本机私有使用，允许 Key 在本地前端可见。
 
 - [ ] **Step 4: 验证代理配置**
 
@@ -137,7 +137,7 @@ VITE_DEEPSEEK_API_KEY=填写本机可用的 DeepSeek Key
 - [ ] **Step 5: 提交**
 
 ```bash
-git add package.json vite.config.js .env.local
+git add package.json package-lock.json vite.config.js
 git commit -m "chore: add test stack and deepseek local proxy"
 ```
 
@@ -602,6 +602,8 @@ export function buildOptimizePrompt(sectionKind, text, target) {
   ].join('\n')
 }
 ```
+
+> 说明：客户端从 `import.meta.env.VITE_DEEPSEEK_API_KEY` 读取 Key；本工具仅本机私有使用，允许 Key 在本地前端可见，但不得提交 git。
 
 - [ ] **Step 4: 实现 DeepSeek 客户端**
 
@@ -1201,4 +1203,4 @@ git commit -m "docs: finalize local resume studio"
 - 设计文档中的资料导入、AI 解析、待确认、照片、三套模板、项目网址、客户列表、PDF 导出均有对应任务
 - 未包含云端部署、登录、分享链接，符合已确认的非目标
 - 所有引用函数名在对应任务中定义，无 TBD 占位
-- 真实 DeepSeek Key 只写入 `.env.local`，计划文档不包含 Key
+- 真实 DeepSeek Key 只写入 `.env.local` 的 `VITE_DEEPSEEK_API_KEY`，本机私有工具允许 Key 在本地前端可见；计划文档不包含 Key

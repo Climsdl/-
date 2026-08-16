@@ -124,7 +124,7 @@
 ## 6. AI 能力
 
 - 使用 DeepSeek OpenAI 兼容接口
-- API Key 存放在 `.env.local`，通过本地 Vite 代理调用，不进入前端包体
+- API Key 以 `VITE_DEEPSEEK_API_KEY` 存放在 `.env.local`；本工具仅本机私有使用，允许 Key 在本地前端可见
 - 解析任务：从原始资料提取结构化简历 JSON
 - 单段优化：润色、STAR 重写、量化成果、口语转专业表达
 - 全文优化：逐段重写并生成匹配度报告
@@ -159,6 +159,7 @@
 
 - 运行方式：`npm install` + `npm run dev`
 - 数据位置：浏览器 IndexedDB，只在本机保留
+- DeepSeek Key：写入 `.env.local` 的 `VITE_DEEPSEEK_API_KEY`，不提交 git；本机私有工具允许 Key 在本地前端可见
 - 不部署云端，不提供多设备同步
 - GitHub 仓库仅作为代码备份，不配置 Cloudflare
 
@@ -179,7 +180,7 @@
 4. 编辑、自动保存、客户列表、复制、删除可用
 5. 单段与全文 AI 优化可回填
 6. PDF 导出为 A4，内容不重叠
-7. DeepSeek API Key 不提交 git、不暴露在页面
+7. DeepSeek API Key 通过 `VITE_DEEPSEEK_API_KEY` 放在 `.env.local`，不提交 git；本机私有工具允许在本地前端可见
 
 ## 12. 后续扩展
 

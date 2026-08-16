@@ -204,10 +204,10 @@ export default function Builder({ resume, onUpdate, onBack }) {
   const wait = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms))
 
   const runSectionAi = async (kind, path, text, title) => {
-    const runId = Date.now()
+    const runId = aiRunIdRef.current + 1
     aiRunIdRef.current = runId
     const applyAi = (patch) =>
-      setAi((cur) => (cur && aiRunIdRef.current === runId ? { ...cur, ...patch } : cur))
+      setAi((cur) => (aiRunIdRef.current === runId ? { ...(cur || {}), ...patch } : cur))
     let fallbackUsed = false
     applyAi({
       mode: 'section',
@@ -241,10 +241,10 @@ export default function Builder({ resume, onUpdate, onBack }) {
   }
 
   const runAllAi = async () => {
-    const runId = Date.now()
+    const runId = aiRunIdRef.current + 1
     aiRunIdRef.current = runId
     const applyAi = (patch) =>
-      setAi((cur) => (cur && aiRunIdRef.current === runId ? { ...cur, ...patch } : cur))
+      setAi((cur) => (aiRunIdRef.current === runId ? { ...(cur || {}), ...patch } : cur))
     applyAi({
       mode: 'all',
       busy: true,
@@ -358,6 +358,12 @@ export default function Builder({ resume, onUpdate, onBack }) {
         if (next.projects[idx]) next.projects[idx].bullets = item.bullets
       })
     }
+    next.pendingFlags = (next.pendingFlags || []).filter((flag) => {
+      if (flag === 'basic.summary' || flag === 'evaluation') return false
+      if (flag.startsWith('experience.') && flag.includes('.bullets')) return false
+      if (flag.startsWith('projects.') && flag.includes('.bullets')) return false
+      return true
+    })
     commit(next)
   }
 
@@ -372,6 +378,12 @@ export default function Builder({ resume, onUpdate, onBack }) {
     })
     report.projects.forEach((item, idx) => {
       if (next.projects[idx]) next.projects[idx].bullets = item.bullets
+    })
+    next.pendingFlags = (next.pendingFlags || []).filter((flag) => {
+      if (flag === 'basic.summary' || flag === 'evaluation') return false
+      if (flag.startsWith('experience.') && flag.includes('.bullets')) return false
+      if (flag.startsWith('projects.') && flag.includes('.bullets')) return false
+      return true
     })
     commit(next)
     setAi(null)

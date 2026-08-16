@@ -1,0 +1,251 @@
+import { useState } from 'react'
+import { ArrowLeft, Plus, Save, Trash2 } from 'lucide-react'
+import { createBlankResume, setAtPath, uid } from '../lib/resumeModel.js'
+import { saveResume } from '../lib/idb.js'
+
+function Field({ label, value, onChange, pending = false, textarea = false, rows = 3, className = '' }) {
+  return (
+    <label className={`field ${className}`}>
+      <span>
+        {label}
+        {pending && <em className="pending-chip">待确认</em>}
+      </span>
+      {textarea ? (
+        <textarea value={value} onChange={(e) => onChange(e.target.value)} rows={rows} />
+      ) : (
+        <input value={value} onChange={(e) => onChange(e.target.value)} />
+      )}
+    </label>
+  )
+}
+
+function Block({ title, children }) {
+  return (
+    <section className="review-section">
+      <h3>{title}</h3>
+      {children}
+    </section>
+  )
+}
+
+export default function ParseReview({ parsed, onSave, onBack }) {
+  const [draft, setDraft] = useState(() => structuredClone(parsed))
+  const pending = new Set(draft.pendingFlags || [])
+
+  const update = (path, value) => {
+    const next = structuredClone(draft)
+    setAtPath(next, path, value)
+    setDraft(next)
+  }
+
+  const updateList = (kind, index, patch) => {
+    const next = structuredClone(draft)
+    next[kind][index] = { ...next[kind][index], ...patch }
+    setDraft(next)
+  }
+
+  const addItem = (kind) => {
+    const next = structuredClone(draft)
+    const newId = uid()
+    if (kind === 'education') {
+      next.education.push({ id: newId, school: '', degree: '', major: '', start: '', end: '', gpa: '', note: '' })
+    }
+    if (kind === 'experience') {
+      next.experience.push({ id: newId, company: '', role: '', location: '', start: '', end: '', salary: '', bullets: [''] })
+    }
+    if (kind === 'projects') {
+      next.projects.push({ id: newId, name: '', role: '', start: '', end: '', link: '', bullets: [''] })
+    }
+    if (kind === 'skills') {
+      next.skills.push({ id: newId, name: '', level: 80 })
+    }
+    if (kind === 'certificates') {
+      next.certificates.push('')
+    }
+    setDraft(next)
+  }
+
+  const removeItem = (kind, index) => {
+    const next = structuredClone(draft)
+    next[kind].splice(index, 1)
+    setDraft(next)
+  }
+
+  const save = async () => {
+    const fallback = createBlankResume()
+    const resume = {
+      ...fallback,
+      ...draft,
+      id: draft.id || fallback.id,
+      title: draft.basic?.name ? `${draft.basic.name}的简历` : '未命名简历',
+      education: draft.education?.length ? draft.education : fallback.education,
+      experience: draft.experience?.length ? draft.experience : fallback.experience,
+      projects: draft.projects?.length ? draft.projects : fallback.projects,
+      skills: draft.skills?.length ? draft.skills : fallback.skills,
+      certificates: draft.certificates?.length ? draft.certificates : fallback.certificates
+    }
+    await saveResume(resume)
+    onSave(resume)
+  }
+
+  const bulletsValue = (items) => (Array.isArray(items) ? items.join('\n') : '')
+
+  return (
+    <main className="review-page">
+      <button className="back-btn" onClick={onBack}>
+        <ArrowLeft size={17} />
+        返回
+      </button>
+      <section className="review-panel">
+        <header className="review-head">
+          <div>
+            <h2>确认解析结果</h2>
+            <span>{pending.size} 项待确认</span>
+          </div>
+          {draft.basic?.photoDataUrl && (
+            <img className="photo-preview" src={draft.basic.photoDataUrl} alt="一寸照片预览" />
+          )}
+        </header>
+
+        <Block title="基本信息">
+          <div className="review-grid">
+            <Field label="姓名" value={draft.basic?.name || ''} pending={pending.has('basic.name')} onChange={(v) => update('basic.name', v)} />
+            <Field label="性别" value={draft.basic?.gender || ''} onChange={(v) => update('basic.gender', v)} />
+            <Field label="生日" value={draft.basic?.birthday || ''} onChange={(v) => update('basic.birthday', v)} />
+            <Field label="目标职位" value={draft.basic?.headline || ''} onChange={(v) => update('basic.headline', v)} />
+            <Field label="电话" value={draft.basic?.phone || ''} onChange={(v) => update('basic.phone', v)} />
+            <Field label="邮箱" value={draft.basic?.email || ''} onChange={(v) => update('basic.email', v)} />
+            <Field label="现居" value={draft.basic?.location || ''} onChange={(v) => update('basic.location', v)} />
+            <Field label="工作年限" value={draft.basic?.years || ''} onChange={(v) => update('basic.years', v)} />
+            <Field label="个人主页" value={draft.basic?.website || ''} onChange={(v) => update('basic.website', v)} />
+            <Field className="field-wide" label="个人概述" textarea rows={4} value={draft.basic?.summary || ''} pending={pending.has('basic.summary')} onChange={(v) => update('basic.summary', v)} />
+          </div>
+        </Block>
+
+        <Block title="教育经历">
+          {(draft.education || []).map((item, idx) => (
+            <div className="review-item-card" key={item.id || idx}>
+              <button className="icon-btn danger" onClick={() => removeItem('education', idx)} aria-label="删除教育经历">
+                <Trash2 size={15} />
+              </button>
+              <div className="review-grid">
+                <Field label="学校" value={item.school || ''} onChange={(v) => updateList('education', idx, { school: v })} />
+                <Field label="学历" value={item.degree || ''} onChange={(v) => updateList('education', idx, { degree: v })} />
+                <Field label="专业" value={item.major || ''} onChange={(v) => updateList('education', idx, { major: v })} />
+                <Field label="开始时间" value={item.start || ''} onChange={(v) => updateList('education', idx, { start: v })} />
+                <Field label="结束时间" value={item.end || ''} onChange={(v) => updateList('education', idx, { end: v })} />
+                <Field label="GPA" value={item.gpa || ''} onChange={(v) => updateList('education', idx, { gpa: v })} />
+                <Field className="field-wide" label="补充说明" value={item.note || ''} onChange={(v) => updateList('education', idx, { note: v })} />
+              </div>
+            </div>
+          ))}
+          <button className="btn btn-ghost btn-sm" onClick={() => addItem('education')}>
+            <Plus size={15} />
+            添加教育经历
+          </button>
+        </Block>
+
+        <Block title="工作经历">
+          {(draft.experience || []).map((item, idx) => (
+            <div className="review-item-card" key={item.id || idx}>
+              <button className="icon-btn danger" onClick={() => removeItem('experience', idx)} aria-label="删除工作经历">
+                <Trash2 size={15} />
+              </button>
+              <div className="review-grid">
+                <Field label="公司" value={item.company || ''} onChange={(v) => updateList('experience', idx, { company: v })} />
+                <Field label="职位" value={item.role || ''} onChange={(v) => updateList('experience', idx, { role: v })} />
+                <Field label="地点" value={item.location || ''} onChange={(v) => updateList('experience', idx, { location: v })} />
+                <Field label="开始时间" value={item.start || ''} onChange={(v) => updateList('experience', idx, { start: v })} />
+                <Field label="结束时间" value={item.end || ''} onChange={(v) => updateList('experience', idx, { end: v })} />
+                <Field label="月薪" value={item.salary || ''} onChange={(v) => updateList('experience', idx, { salary: v })} />
+                <Field className="field-wide" label="成果描述" textarea rows={4} value={bulletsValue(item.bullets)} pending={pending.has(`experience.${idx}.bullets.0`)} onChange={(v) => updateList('experience', idx, { bullets: v.split('\n') })} />
+              </div>
+            </div>
+          ))}
+          <button className="btn btn-ghost btn-sm" onClick={() => addItem('experience')}>
+            <Plus size={15} />
+            添加工作经历
+          </button>
+        </Block>
+
+        <Block title="项目经历">
+          {(draft.projects || []).map((item, idx) => (
+            <div className="review-item-card" key={item.id || idx}>
+              <button className="icon-btn danger" onClick={() => removeItem('projects', idx)} aria-label="删除项目经历">
+                <Trash2 size={15} />
+              </button>
+              <div className="review-grid">
+                <Field label="项目名称" value={item.name || ''} onChange={(v) => updateList('projects', idx, { name: v })} />
+                <Field label="角色" value={item.role || ''} onChange={(v) => updateList('projects', idx, { role: v })} />
+                <Field label="开始时间" value={item.start || ''} onChange={(v) => updateList('projects', idx, { start: v })} />
+                <Field label="结束时间" value={item.end || ''} onChange={(v) => updateList('projects', idx, { end: v })} />
+                <Field className="field-wide" label="项目/作品网址" value={item.link || ''} onChange={(v) => updateList('projects', idx, { link: v })} />
+                <Field className="field-wide" label="项目描述" textarea rows={3} value={bulletsValue(item.bullets)} onChange={(v) => updateList('projects', idx, { bullets: v.split('\n') })} />
+              </div>
+            </div>
+          ))}
+          <button className="btn btn-ghost btn-sm" onClick={() => addItem('projects')}>
+            <Plus size={15} />
+            添加项目经历
+          </button>
+        </Block>
+
+        <Block title="技能证书">
+          <div className="review-grid">
+            {(draft.skills || []).map((skill, idx) => (
+              <div className="skill-editor-row" key={skill.id || idx}>
+                <Field label="技能名称" value={skill.name || ''} onChange={(v) => updateList('skills', idx, { name: v })} />
+                <label className="field skill-level">
+                  <span>熟练度 {skill.level || 0}%</span>
+                  <input type="range" min="0" max="100" value={skill.level || 0} onChange={(e) => updateList('skills', idx, { level: Number(e.target.value) })} />
+                </label>
+                <button className="icon-btn danger" onClick={() => removeItem('skills', idx)} aria-label="删除技能">
+                  <Trash2 size={15} />
+                </button>
+              </div>
+            ))}
+          </div>
+          <button className="btn btn-ghost btn-sm" onClick={() => addItem('skills')}>
+            <Plus size={15} />
+            添加技能
+          </button>
+          <div className="cert-editor">
+            <strong>证书荣誉</strong>
+            {(draft.certificates || []).map((cert, idx) => (
+              <div className="cert-row" key={idx}>
+                <Field label={`证书 ${idx + 1}`} value={cert || ''} onChange={(v) => update(`certificates.${idx}`, v)} />
+                <button className="icon-btn danger" onClick={() => removeItem('certificates', idx)} aria-label="删除证书">
+                  <Trash2 size={15} />
+                </button>
+              </div>
+            ))}
+            <button className="btn btn-ghost btn-sm" onClick={() => addItem('certificates')}>
+              <Plus size={15} />
+              添加证书
+            </button>
+          </div>
+        </Block>
+
+        <Block title="自我评价与客户需求">
+          <div className="review-grid">
+            <Field className="field-wide" label="自我评价" textarea rows={4} value={draft.evaluation || ''} pending={pending.has('evaluation')} onChange={(v) => update('evaluation', v)} />
+            <Field label="目标岗位" value={draft.target?.role || ''} onChange={(v) => update('target.role', v)} />
+            <Field label="目标行业" value={draft.target?.industry || ''} onChange={(v) => update('target.industry', v)} />
+            <Field label="意向城市" value={draft.target?.city || ''} onChange={(v) => update('target.city', v)} />
+            <Field label="期望月薪" value={draft.target?.salary || ''} onChange={(v) => update('target.salary', v)} />
+            <Field label="求职类型" value={draft.target?.jobType || '全职'} onChange={(v) => update('target.jobType', v)} />
+            <Field className="field-wide" label="岗位 JD" textarea rows={3} value={draft.target?.jd || ''} onChange={(v) => update('target.jd', v)} />
+            <Field className="field-wide" label="客户备注" textarea rows={2} value={draft.target?.notes || ''} onChange={(v) => update('target.notes', v)} />
+          </div>
+        </Block>
+
+        <footer className="review-actions">
+          <button className="btn btn-primary" onClick={save}>
+            <Save size={16} />
+            保存并进入编辑
+          </button>
+        </footer>
+      </section>
+    </main>
+  )
+}

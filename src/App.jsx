@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import Builder from './components/Builder.jsx'
 import Dashboard from './components/Dashboard.jsx'
+import ImportPage from './components/ImportPage.jsx'
+import ParseReview from './components/ParseReview.jsx'
 import { createResume, createSampleResume } from './data/sample.js'
 import { loadResumes, saveResumes, uid } from './lib/storage.js'
 
@@ -10,6 +12,8 @@ export default function App() {
     return stored.length > 0 ? stored : [createSampleResume()]
   })
   const [activeId, setActiveId] = useState(null)
+  const [view, setView] = useState('dashboard')
+  const [parsed, setParsed] = useState(null)
 
   useEffect(() => {
     saveResumes(resumes)
@@ -21,6 +25,17 @@ export default function App() {
     const resume = createResume({ templateId: templateId || 'classic', title: '未命名简历' })
     setResumes((list) => [resume, ...list])
     setActiveId(resume.id)
+  }
+
+  const handleParsed = (data) => {
+    setParsed(data)
+    setView('review')
+  }
+
+  const handleReviewSave = (resume) => {
+    setResumes((list) => [resume, ...list])
+    setActiveId(resume.id)
+    setView('builder')
   }
 
   const handleUpdate = (updated) => {
@@ -43,11 +58,30 @@ export default function App() {
     setResumes((list) => [copy, ...list])
   }
 
+  if (view === 'import') {
+    return (
+      <ImportPage
+        onCancel={() => setView('dashboard')}
+        onParsed={handleParsed}
+      />
+    )
+  }
+
+  if (view === 'review' && parsed) {
+    return (
+      <ParseReview
+        parsed={parsed}
+        onBack={() => setView('import')}
+        onSave={handleReviewSave}
+      />
+    )
+  }
+
   if (!activeResume) {
     return (
       <Dashboard
         resumes={resumes}
-        onCreate={handleCreate}
+        onCreate={() => { handleCreate(); setView('builder') }}
         onOpen={setActiveId}
         onDelete={handleDelete}
         onDuplicate={handleDuplicate}
@@ -60,7 +94,10 @@ export default function App() {
       key={activeResume.id}
       resume={activeResume}
       onUpdate={handleUpdate}
-      onBack={() => setActiveId(null)}
+      onBack={() => {
+        setActiveId(null)
+        setView('dashboard')
+      }}
     />
   )
 }

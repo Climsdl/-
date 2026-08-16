@@ -528,6 +528,8 @@ git commit -m "feat: add text word pdf parsers"
 
 ## Task 5: DeepSeek AI 客户端
 
+> **Review amendment:** The committed implementation was hardened after review. Treat `src/lib/deepseek.js` and `src/lib/prompts.js` as the source of truth; the snippets below are the original plan and may differ (normalization, error handling, section-aware prompts, data boundary markers).
+
 **Files:**
 - Create: `src/lib/prompts.js`
 - Create: `src/lib/deepseek.js`

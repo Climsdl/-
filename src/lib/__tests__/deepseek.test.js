@@ -9,6 +9,7 @@ describe('deepseek', () => {
 
   afterEach(() => {
     vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
   })
 
   it('calls the local proxy and returns parsed fields', async () => {

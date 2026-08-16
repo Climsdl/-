@@ -1982,13 +1982,12 @@ textarea:focus-visible {
 
 .review-panel {
   background: var(--surface);
-  border: 1px solid var(--border);
   border-radius: 8px;
   padding: 24px;
   display: flex;
   flex-direction: column;
   gap: 18px;
-  border: 0;
+  border: 1px solid var(--border);
   margin: 0;
   min-width: 0;
 }

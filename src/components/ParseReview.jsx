@@ -125,7 +125,7 @@ export default function ParseReview({ parsed, onSave, onBack }) {
 
   return (
     <main className="review-page">
-      <button className="back-btn" onClick={onBack}>
+      <button className="back-btn" onClick={onBack} disabled={saving}>
         <ArrowLeft size={17} />
         返回
       </button>

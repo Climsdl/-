@@ -18,7 +18,16 @@ export default function ResumeDocument({
   ariaHidden = false
 }) {
   const template = getTemplate(templateId)
-  const { basic, education, experience, projects, skills, certificates, evaluation } = resume
+  const {
+    basic,
+    education = [],
+    experience = [],
+    projects = [],
+    skills = [],
+    certificates = [],
+    evaluation = '',
+    target = {}
+  } = resume
 
   const field = (path, value, extraClass = '') => (
     <span
@@ -68,7 +77,7 @@ export default function ResumeDocument({
       </div>
     ))
 
-  const renderEntries = (items, prefix, bulletsKey) =>
+  const renderEntries = (items, prefix, bulletsKey, withLink = false) =>
     items.map((item, idx) => (
       <div className="rv-entry" key={item.id}>
         <div className="rv-entry-head">
@@ -85,6 +94,18 @@ export default function ResumeDocument({
             {field(`${prefix}.${idx}.end`, item.end)}
           </span>
         </div>
+        {withLink && item.link ? (
+          <div className="rv-project-link">
+            <a
+              href={item.link}
+              target="_blank"
+              rel="noreferrer"
+              onClick={(e) => editable && e.preventDefault()}
+            >
+              {field(`${prefix}.${idx}.link`, item.link)}
+            </a>
+          </div>
+        ) : null}
         <div className="rv-bullets">
           {item[bulletsKey].map((line, lineIdx) => (
             <div className="rv-bullet-row" key={`${item.id}-${lineIdx}`}>
@@ -130,120 +151,164 @@ export default function ResumeDocument({
     </div>
   )
 
-  const sharedMain = () => (
+  const renderPhoto = () =>
+    basic.photoDataUrl ? (
+      <img className="wps-photo" src={basic.photoDataUrl} alt={`${basic.name || '简历'}照片`} />
+    ) : (
+      <div className="wps-photo-placeholder">{(basic.name || '?').slice(0, 1).toUpperCase()}</div>
+    )
+
+  const renderInfoPair = (label, node) => (
+    <div className="wps-design-info-item">
+      <span className="wps-design-info-label">{label}</span>
+      {node}
+    </div>
+  )
+
+  const renderWpsBlue = () => {
+    const showAside = skills.some((s) => s.name) || certificates.some((c) => c)
+
+    return (
+      <>
+        <header className="wps-blue-header">
+          <div className="wps-photo-wrap">{renderPhoto()}</div>
+          <div className="wps-blue-id">
+            <h1 className="rv-name">{field('basic.name', basic.name)}</h1>
+            <p className="rv-headline">{field('basic.headline', basic.headline)}</p>
+            {contactBlock()}
+          </div>
+        </header>
+        <div className={`wps-blue-body ${showAside ? '' : 'wps-blue-body-solo'}`}>
+          <main className="wps-blue-main">
+            {basic.summary ? (
+              <Section title="个人概述">
+                <div className="rv-summary">{field('basic.summary', basic.summary)}</div>
+              </Section>
+            ) : null}
+            {education.some((e) => e.school || e.major) ? (
+              <Section title="教育经历">{renderEducation()}</Section>
+            ) : null}
+            {experience.some((e) => e.company || e.role || e.bullets.join('')) ? (
+              <Section title="工作经历">{renderEntries(experience, 'experience', 'bullets')}</Section>
+            ) : null}
+            {projects.some((p) => p.name || p.bullets.join('')) ? (
+              <Section title="项目经历">{renderEntries(projects, 'projects', 'bullets', true)}</Section>
+            ) : null}
+            {evaluation ? (
+              <Section title="自我评价">
+                <div className="rv-summary">{field('evaluation', evaluation)}</div>
+              </Section>
+            ) : null}
+          </main>
+          {showAside ? (
+            <aside className="wps-blue-aside">
+              {skills.some((s) => s.name) ? <Section title="核心技能">{renderSkills()}</Section> : null}
+              {certificates.some((c) => c) ? (
+                <Section title="证书荣誉">{renderCertificates()}</Section>
+              ) : null}
+            </aside>
+          ) : null}
+        </div>
+      </>
+    )
+  }
+
+  const renderWpsClassic = () => (
     <>
-      {basic.summary ? (
-        <Section title="个人概述">
-          <div className="rv-summary">{field('basic.summary', basic.summary)}</div>
-        </Section>
-      ) : null}
-      {experience.some((e) => e.company || e.role || e.bullets.join('')) ? (
-        <Section title="工作经历">
-          {renderEntries(experience, 'experience', 'bullets')}
-        </Section>
-      ) : null}
-      {projects.some((p) => p.name || p.bullets.join('')) ? (
-        <Section title="项目经历">
-          {renderEntries(projects, 'projects', 'bullets')}
-        </Section>
-      ) : null}
-      {education.some((e) => e.school || e.major) ? (
-        <Section title="教育经历">
-          {renderEducation()}
-        </Section>
-      ) : null}
+      <header className="wps-classic-header">
+        <div className="wps-photo-wrap">{renderPhoto()}</div>
+        <div className="wps-classic-id">
+          <h1 className="rv-name">{field('basic.name', basic.name)}</h1>
+          <p className="rv-headline">{field('basic.headline', basic.headline)}</p>
+          {contactBlock()}
+        </div>
+      </header>
+      <main className="wps-classic-main">
+        {evaluation ? (
+          <Section title="自我评价">
+            <div className="rv-summary">{field('evaluation', evaluation)}</div>
+          </Section>
+        ) : null}
+        {skills.some((s) => s.name) ? <Section title="相关技能">{renderSkills()}</Section> : null}
+        {education.some((e) => e.school || e.major) ? (
+          <Section title="教育经历">{renderEducation()}</Section>
+        ) : null}
+        {experience.some((e) => e.company || e.role || e.bullets.join('')) ? (
+          <Section title="工作经历">{renderEntries(experience, 'experience', 'bullets')}</Section>
+        ) : null}
+        {projects.some((p) => p.name || p.bullets.join('')) ? (
+          <Section title="项目经历">{renderEntries(projects, 'projects', 'bullets', true)}</Section>
+        ) : null}
+        {certificates.some((c) => c) ? (
+          <Section title="荣誉证书">{renderCertificates()}</Section>
+        ) : null}
+      </main>
     </>
   )
 
-  const sideBlock = () => (
+  const renderWpsDesign = () => (
     <>
-      {skills.some((s) => s.name) ? <Section title="核心技能">{renderSkills()}</Section> : null}
-      {certificates.some((c) => c) ? (
-        <Section title="证书荣誉">{renderCertificates()}</Section>
-      ) : null}
-      {evaluation ? (
-        <Section title="自我评价">
-          <div className="rv-summary">{field('evaluation', evaluation)}</div>
-        </Section>
-      ) : null}
+      <header className="wps-design-header">
+        <div className="wps-design-title">
+          <h1 className="wps-design-heading">PERSONAL RESUME</h1>
+          <p className="wps-design-name">{field('basic.name', basic.name)}</p>
+        </div>
+        <div className="wps-photo-wrap">{renderPhoto()}</div>
+      </header>
+      <div className="wps-design-info">
+        {renderInfoPair('姓名', field('basic.name', basic.name))}
+        {renderInfoPair('生日', field('basic.birthday', basic.birthday))}
+        {renderInfoPair('现居', field('basic.location', basic.location))}
+        {renderInfoPair('学校', field('education.0.school', education[0]?.school))}
+        {renderInfoPair('电话', field('basic.phone', basic.phone))}
+        {renderInfoPair('邮箱', field('basic.email', basic.email))}
+      </div>
+      <main className="wps-design-main">
+        <div className="rv-job-intention">
+          <strong>求职意向</strong>
+          <span className="rv-job-item">
+            <span className="rv-job-label">目标岗位</span>
+            {field('target.role', target.role)}
+          </span>
+          <span className="rv-job-item">
+            <span className="rv-job-label">目标城市</span>
+            {field('target.city', target.city)}
+          </span>
+          <span className="rv-job-item">
+            <span className="rv-job-label">期望薪资</span>
+            {field('target.salary', target.salary)}
+          </span>
+          <span className="rv-job-item">
+            <span className="rv-job-label">工作性质</span>
+            {field('target.jobType', target.jobType)}
+          </span>
+        </div>
+        {education.some((e) => e.school || e.major) ? (
+          <Section title="教育经历">{renderEducation()}</Section>
+        ) : null}
+        {basic.summary || evaluation ? (
+          <Section title="自我介绍">
+            <div className="rv-summary">
+              {basic.summary ? field('basic.summary', basic.summary) : field('evaluation', evaluation)}
+            </div>
+          </Section>
+        ) : null}
+        {certificates.some((c) => c) ? (
+          <Section title="荣誉奖项">{renderCertificates()}</Section>
+        ) : null}
+      </main>
     </>
   )
 
   return (
     <div
-      className={`resume-sheet sheet-${templateId} ${className}`}
+      className={`resume-sheet sheet-${template.id} ${className}`}
       style={{ '--accent': template.accent, '--accent-soft': template.soft }}
       aria-hidden={ariaHidden}
     >
-      {templateId === 'classic' && (
-        <>
-          <header className="rv-classic-header">
-            <div className="rv-classic-id">
-              <h1 className="rv-name">{field('basic.name', basic.name)}</h1>
-              <p className="rv-headline">{field('basic.headline', basic.headline)}</p>
-            </div>
-            {contactBlock(true)}
-          </header>
-          <div className="rv-classic-body">
-            <main className="rv-main">{sharedMain()}</main>
-            <aside className="rv-aside">{sideBlock()}</aside>
-          </div>
-        </>
-      )}
-
-      {templateId === 'modern' && (
-        <div className="rv-modern-grid">
-          <aside className="rv-modern-side">
-            <div className="rv-avatar" style={{ background: basic.avatarColor || template.accent }}>
-              {(basic.name || '?').slice(0, 1).toUpperCase()}
-            </div>
-            {contactBlock(true)}
-            {sideBlock()}
-          </aside>
-          <main className="rv-modern-main">
-            <header className="rv-modern-header">
-              <h1 className="rv-name">{field('basic.name', basic.name)}</h1>
-              <p className="rv-headline">{field('basic.headline', basic.headline)}</p>
-            </header>
-            {sharedMain()}
-          </main>
-        </div>
-      )}
-
-      {templateId === 'formal' && (
-        <>
-          <header className="rv-formal-header">
-            <p className="rv-formal-overline">{field('basic.years', basic.years)}</p>
-            <h1 className="rv-name">{field('basic.name', basic.name)}</h1>
-            <p className="rv-headline">{field('basic.headline', basic.headline)}</p>
-            {contactBlock(true)}
-          </header>
-          <main className="rv-main rv-formal-main">{sharedMain()}</main>
-          {evaluation ? (
-            <div className="rv-formal-footer">
-              <Section title="自我评价">
-                <div className="rv-summary">{field('evaluation', evaluation)}</div>
-              </Section>
-            </div>
-          ) : null}
-        </>
-      )}
-
-      {templateId === 'creative' && (
-        <>
-          <header className="rv-creative-header">
-            <div>
-              <h1 className="rv-name">{field('basic.name', basic.name)}</h1>
-              <p className="rv-headline">{field('basic.headline', basic.headline)}</p>
-            </div>
-            <div className="rv-creative-mark" />
-          </header>
-          <div className="rv-creative-grid">
-            <main className="rv-main">{sharedMain()}</main>
-            <aside className="rv-aside rv-creative-side">{sideBlock()}</aside>
-          </div>
-        </>
-      )}
+      {template.id === 'wps-blue' && renderWpsBlue()}
+      {template.id === 'wps-classic' && renderWpsClassic()}
+      {template.id === 'wps-design' && renderWpsDesign()}
     </div>
   )
 }

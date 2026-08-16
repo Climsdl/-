@@ -1,31 +1,27 @@
 export const templates = [
   {
-    id: 'classic',
-    name: '经典商务',
-    category: '通用 / 国企',
+    id: 'wps-blue',
+    name: '深蓝简约',
+    category: '通用',
     accent: '#1E3A5F',
-    soft: '#E9EEF5'
+    soft: '#E9EEF5',
+    photoPosition: 'left'
   },
   {
-    id: 'modern',
-    name: '现代科技',
-    category: '互联网',
+    id: 'wps-classic',
+    name: '黑白商务',
+    category: '商务',
+    accent: '#111827',
+    soft: '#F3F4F6',
+    photoPosition: 'left'
+  },
+  {
+    id: 'wps-design',
+    name: '蓝白设计',
+    category: '设计',
     accent: '#2563EB',
-    soft: '#E8F0FE'
-  },
-  {
-    id: 'formal',
-    name: '稳重大气',
-    category: '金融 / 管理',
-    accent: '#0F766E',
-    soft: '#E6F4F2'
-  },
-  {
-    id: 'creative',
-    name: '创意设计',
-    category: '设计 / 营销',
-    accent: '#6D28D9',
-    soft: '#F1EBFF'
+    soft: '#EFF6FF',
+    photoPosition: 'right'
   }
 ]
 

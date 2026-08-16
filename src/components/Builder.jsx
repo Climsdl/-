@@ -424,8 +424,14 @@ export default function Builder({ resume, onUpdate, onBack }) {
     if (exporting) return
     setExporting('word')
     window.setTimeout(() => {
-      exportWord(exportNodeRef.current, resume.title)
-      setExporting('')
+      try {
+        exportWord(exportNodeRef.current, resume.title)
+      } catch (err) {
+        console.error(err)
+        window.alert('Word 导出失败，请重试')
+      } finally {
+        setExporting('')
+      }
     }, 60)
   }
 

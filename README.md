@@ -34,7 +34,7 @@ npm run build
 
 - `src/lib`：解析、AI、存储、导出
 - `src/components`：页面与模板
-- `src/data`：模板注册、示例数据
+- `src/data`：模板注册、新建简历
 
 ## 数据存储
 

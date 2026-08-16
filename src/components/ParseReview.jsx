@@ -110,14 +110,14 @@ export default function ParseReview({ parsed, onSave, onBack }) {
         <Block title="基本信息">
           <div className="review-grid">
             <Field label="姓名" value={draft.basic?.name || ''} pending={pending.has('basic.name')} onChange={(v) => update('basic.name', v)} />
-            <Field label="性别" value={draft.basic?.gender || ''} onChange={(v) => update('basic.gender', v)} />
-            <Field label="生日" value={draft.basic?.birthday || ''} onChange={(v) => update('basic.birthday', v)} />
-            <Field label="目标职位" value={draft.basic?.headline || ''} onChange={(v) => update('basic.headline', v)} />
-            <Field label="电话" value={draft.basic?.phone || ''} onChange={(v) => update('basic.phone', v)} />
-            <Field label="邮箱" value={draft.basic?.email || ''} onChange={(v) => update('basic.email', v)} />
-            <Field label="现居" value={draft.basic?.location || ''} onChange={(v) => update('basic.location', v)} />
-            <Field label="工作年限" value={draft.basic?.years || ''} onChange={(v) => update('basic.years', v)} />
-            <Field label="个人主页" value={draft.basic?.website || ''} onChange={(v) => update('basic.website', v)} />
+            <Field label="性别" value={draft.basic?.gender || ''} pending={pending.has('basic.gender')} onChange={(v) => update('basic.gender', v)} />
+            <Field label="生日" value={draft.basic?.birthday || ''} pending={pending.has('basic.birthday')} onChange={(v) => update('basic.birthday', v)} />
+            <Field label="目标职位" value={draft.basic?.headline || ''} pending={pending.has('basic.headline')} onChange={(v) => update('basic.headline', v)} />
+            <Field label="电话" value={draft.basic?.phone || ''} pending={pending.has('basic.phone')} onChange={(v) => update('basic.phone', v)} />
+            <Field label="邮箱" value={draft.basic?.email || ''} pending={pending.has('basic.email')} onChange={(v) => update('basic.email', v)} />
+            <Field label="现居" value={draft.basic?.location || ''} pending={pending.has('basic.location')} onChange={(v) => update('basic.location', v)} />
+            <Field label="工作年限" value={draft.basic?.years || ''} pending={pending.has('basic.years')} onChange={(v) => update('basic.years', v)} />
+            <Field label="个人主页" value={draft.basic?.website || ''} pending={pending.has('basic.website')} onChange={(v) => update('basic.website', v)} />
             <Field className="field-wide" label="个人概述" textarea rows={4} value={draft.basic?.summary || ''} pending={pending.has('basic.summary')} onChange={(v) => update('basic.summary', v)} />
           </div>
         </Block>
@@ -129,13 +129,13 @@ export default function ParseReview({ parsed, onSave, onBack }) {
                 <Trash2 size={15} />
               </button>
               <div className="review-grid">
-                <Field label="学校" value={item.school || ''} onChange={(v) => updateList('education', idx, { school: v })} />
-                <Field label="学历" value={item.degree || ''} onChange={(v) => updateList('education', idx, { degree: v })} />
-                <Field label="专业" value={item.major || ''} onChange={(v) => updateList('education', idx, { major: v })} />
-                <Field label="开始时间" value={item.start || ''} onChange={(v) => updateList('education', idx, { start: v })} />
-                <Field label="结束时间" value={item.end || ''} onChange={(v) => updateList('education', idx, { end: v })} />
-                <Field label="GPA" value={item.gpa || ''} onChange={(v) => updateList('education', idx, { gpa: v })} />
-                <Field className="field-wide" label="补充说明" value={item.note || ''} onChange={(v) => updateList('education', idx, { note: v })} />
+                <Field label="学校" value={item.school || ''} pending={pending.has(`education.${idx}.school`)} onChange={(v) => updateList('education', idx, { school: v })} />
+                <Field label="学历" value={item.degree || ''} pending={pending.has(`education.${idx}.degree`)} onChange={(v) => updateList('education', idx, { degree: v })} />
+                <Field label="专业" value={item.major || ''} pending={pending.has(`education.${idx}.major`)} onChange={(v) => updateList('education', idx, { major: v })} />
+                <Field label="开始时间" value={item.start || ''} pending={pending.has(`education.${idx}.start`)} onChange={(v) => updateList('education', idx, { start: v })} />
+                <Field label="结束时间" value={item.end || ''} pending={pending.has(`education.${idx}.end`)} onChange={(v) => updateList('education', idx, { end: v })} />
+                <Field label="GPA" value={item.gpa || ''} pending={pending.has(`education.${idx}.gpa`)} onChange={(v) => updateList('education', idx, { gpa: v })} />
+                <Field className="field-wide" label="补充说明" value={item.note || ''} pending={pending.has(`education.${idx}.note`)} onChange={(v) => updateList('education', idx, { note: v })} />
               </div>
             </div>
           ))}
@@ -152,12 +152,12 @@ export default function ParseReview({ parsed, onSave, onBack }) {
                 <Trash2 size={15} />
               </button>
               <div className="review-grid">
-                <Field label="公司" value={item.company || ''} onChange={(v) => updateList('experience', idx, { company: v })} />
-                <Field label="职位" value={item.role || ''} onChange={(v) => updateList('experience', idx, { role: v })} />
-                <Field label="地点" value={item.location || ''} onChange={(v) => updateList('experience', idx, { location: v })} />
-                <Field label="开始时间" value={item.start || ''} onChange={(v) => updateList('experience', idx, { start: v })} />
-                <Field label="结束时间" value={item.end || ''} onChange={(v) => updateList('experience', idx, { end: v })} />
-                <Field label="月薪" value={item.salary || ''} onChange={(v) => updateList('experience', idx, { salary: v })} />
+                <Field label="公司" value={item.company || ''} pending={pending.has(`experience.${idx}.company`)} onChange={(v) => updateList('experience', idx, { company: v })} />
+                <Field label="职位" value={item.role || ''} pending={pending.has(`experience.${idx}.role`)} onChange={(v) => updateList('experience', idx, { role: v })} />
+                <Field label="地点" value={item.location || ''} pending={pending.has(`experience.${idx}.location`)} onChange={(v) => updateList('experience', idx, { location: v })} />
+                <Field label="开始时间" value={item.start || ''} pending={pending.has(`experience.${idx}.start`)} onChange={(v) => updateList('experience', idx, { start: v })} />
+                <Field label="结束时间" value={item.end || ''} pending={pending.has(`experience.${idx}.end`)} onChange={(v) => updateList('experience', idx, { end: v })} />
+                <Field label="月薪" value={item.salary || ''} pending={pending.has(`experience.${idx}.salary`)} onChange={(v) => updateList('experience', idx, { salary: v })} />
                 <Field className="field-wide" label="成果描述" textarea rows={4} value={bulletsValue(item.bullets)} pending={pending.has(`experience.${idx}.bullets.0`)} onChange={(v) => updateList('experience', idx, { bullets: v.split('\n') })} />
               </div>
             </div>
@@ -175,12 +175,12 @@ export default function ParseReview({ parsed, onSave, onBack }) {
                 <Trash2 size={15} />
               </button>
               <div className="review-grid">
-                <Field label="项目名称" value={item.name || ''} onChange={(v) => updateList('projects', idx, { name: v })} />
-                <Field label="角色" value={item.role || ''} onChange={(v) => updateList('projects', idx, { role: v })} />
-                <Field label="开始时间" value={item.start || ''} onChange={(v) => updateList('projects', idx, { start: v })} />
-                <Field label="结束时间" value={item.end || ''} onChange={(v) => updateList('projects', idx, { end: v })} />
-                <Field className="field-wide" label="项目/作品网址" value={item.link || ''} onChange={(v) => updateList('projects', idx, { link: v })} />
-                <Field className="field-wide" label="项目描述" textarea rows={3} value={bulletsValue(item.bullets)} onChange={(v) => updateList('projects', idx, { bullets: v.split('\n') })} />
+                <Field label="项目名称" value={item.name || ''} pending={pending.has(`projects.${idx}.name`)} onChange={(v) => updateList('projects', idx, { name: v })} />
+                <Field label="角色" value={item.role || ''} pending={pending.has(`projects.${idx}.role`)} onChange={(v) => updateList('projects', idx, { role: v })} />
+                <Field label="开始时间" value={item.start || ''} pending={pending.has(`projects.${idx}.start`)} onChange={(v) => updateList('projects', idx, { start: v })} />
+                <Field label="结束时间" value={item.end || ''} pending={pending.has(`projects.${idx}.end`)} onChange={(v) => updateList('projects', idx, { end: v })} />
+                <Field className="field-wide" label="项目/作品网址" value={item.link || ''} pending={pending.has(`projects.${idx}.link`)} onChange={(v) => updateList('projects', idx, { link: v })} />
+                <Field className="field-wide" label="项目描述" textarea rows={3} value={bulletsValue(item.bullets)} pending={pending.has(`projects.${idx}.bullets.0`)} onChange={(v) => updateList('projects', idx, { bullets: v.split('\n') })} />
               </div>
             </div>
           ))}
@@ -194,7 +194,7 @@ export default function ParseReview({ parsed, onSave, onBack }) {
           <div className="review-grid">
             {(draft.skills || []).map((skill, idx) => (
               <div className="skill-editor-row" key={skill.id || idx}>
-                <Field label="技能名称" value={skill.name || ''} onChange={(v) => updateList('skills', idx, { name: v })} />
+                <Field label="技能名称" value={skill.name || ''} pending={pending.has(`skills.${idx}.name`)} onChange={(v) => updateList('skills', idx, { name: v })} />
                 <label className="field skill-level">
                   <span>熟练度 {skill.level || 0}%</span>
                   <input type="range" min="0" max="100" value={skill.level || 0} onChange={(e) => updateList('skills', idx, { level: Number(e.target.value) })} />
@@ -213,7 +213,7 @@ export default function ParseReview({ parsed, onSave, onBack }) {
             <strong>证书荣誉</strong>
             {(draft.certificates || []).map((cert, idx) => (
               <div className="cert-row" key={idx}>
-                <Field label={`证书 ${idx + 1}`} value={cert || ''} onChange={(v) => update(`certificates.${idx}`, v)} />
+                <Field label={`证书 ${idx + 1}`} value={cert || ''} pending={pending.has(`certificates.${idx}`)} onChange={(v) => update(`certificates.${idx}`, v)} />
                 <button className="icon-btn danger" onClick={() => removeItem('certificates', idx)} aria-label="删除证书">
                   <Trash2 size={15} />
                 </button>
@@ -229,13 +229,13 @@ export default function ParseReview({ parsed, onSave, onBack }) {
         <Block title="自我评价与客户需求">
           <div className="review-grid">
             <Field className="field-wide" label="自我评价" textarea rows={4} value={draft.evaluation || ''} pending={pending.has('evaluation')} onChange={(v) => update('evaluation', v)} />
-            <Field label="目标岗位" value={draft.target?.role || ''} onChange={(v) => update('target.role', v)} />
-            <Field label="目标行业" value={draft.target?.industry || ''} onChange={(v) => update('target.industry', v)} />
-            <Field label="意向城市" value={draft.target?.city || ''} onChange={(v) => update('target.city', v)} />
-            <Field label="期望月薪" value={draft.target?.salary || ''} onChange={(v) => update('target.salary', v)} />
-            <Field label="求职类型" value={draft.target?.jobType || '全职'} onChange={(v) => update('target.jobType', v)} />
-            <Field className="field-wide" label="岗位 JD" textarea rows={3} value={draft.target?.jd || ''} onChange={(v) => update('target.jd', v)} />
-            <Field className="field-wide" label="客户备注" textarea rows={2} value={draft.target?.notes || ''} onChange={(v) => update('target.notes', v)} />
+            <Field label="目标岗位" value={draft.target?.role || ''} pending={pending.has('target.role')} onChange={(v) => update('target.role', v)} />
+            <Field label="目标行业" value={draft.target?.industry || ''} pending={pending.has('target.industry')} onChange={(v) => update('target.industry', v)} />
+            <Field label="意向城市" value={draft.target?.city || ''} pending={pending.has('target.city')} onChange={(v) => update('target.city', v)} />
+            <Field label="期望月薪" value={draft.target?.salary || ''} pending={pending.has('target.salary')} onChange={(v) => update('target.salary', v)} />
+            <Field label="求职类型" value={draft.target?.jobType || '全职'} pending={pending.has('target.jobType')} onChange={(v) => update('target.jobType', v)} />
+            <Field className="field-wide" label="岗位 JD" textarea rows={3} value={draft.target?.jd || ''} pending={pending.has('target.jd')} onChange={(v) => update('target.jd', v)} />
+            <Field className="field-wide" label="客户备注" textarea rows={2} value={draft.target?.notes || ''} pending={pending.has('target.notes')} onChange={(v) => update('target.notes', v)} />
           </div>
         </Block>
 

@@ -43,6 +43,21 @@ describe('hydrateResumes', () => {
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
   })
 
+  it('skips malformed legacy rows and migrates valid ones', async () => {
+    const valid = createBlankResume({ title: '有效客户' })
+    vi.stubGlobal(
+      'localStorage',
+      mockLocalStorage({
+        [STORAGE_KEY]: JSON.stringify([{ id: 'missing-fields' }, valid])
+      })
+    )
+    const rows = await hydrateResumes()
+    expect(rows).toHaveLength(1)
+    expect(rows[0].title).toBe('有效客户')
+    expect(rows[0].basic.name).toBe('')
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
+  })
+
   it('keeps indexeddb rows and migrates missing localStorage rows', async () => {
     const idbResume = createBlankResume({ title: 'IDB 客户' })
     const localResume = createBlankResume({ title: '本地客户' })

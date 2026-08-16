@@ -350,7 +350,10 @@ export default function Builder({ resume, onUpdate, onBack }) {
     if (ai.mode === 'section') {
       const isBulletsPath = key.endsWith('.bullets') || key.includes('.bullets.')
       const nextValue = isBulletsPath ? splitBullets(value) : value
-      updateField(key, nextValue)
+      const next = structuredClone(resume)
+      setAtPath(next, key, nextValue)
+      if (!next.pendingFlags.includes(key)) next.pendingFlags.push(key)
+      commit(next)
       setAi(null)
       return
     }
@@ -370,17 +373,19 @@ export default function Builder({ resume, onUpdate, onBack }) {
       })
     }
     if (key === 'summary') {
-      next.pendingFlags = (next.pendingFlags || []).filter((flag) => flag !== 'basic.summary')
+      if (!next.pendingFlags.includes('basic.summary')) next.pendingFlags.push('basic.summary')
     } else if (key === 'evaluation') {
-      next.pendingFlags = (next.pendingFlags || []).filter((flag) => flag !== 'evaluation')
+      if (!next.pendingFlags.includes('evaluation')) next.pendingFlags.push('evaluation')
     } else if (key === 'experience') {
-      next.pendingFlags = (next.pendingFlags || []).filter(
-        (flag) => !(flag.startsWith('experience.') && flag.includes('.bullets'))
-      )
+      report.experience.forEach((item, idx) => {
+        const path = `experience.${idx}.bullets`
+        if (!next.pendingFlags.includes(path)) next.pendingFlags.push(path)
+      })
     } else if (key === 'projects') {
-      next.pendingFlags = (next.pendingFlags || []).filter(
-        (flag) => !(flag.startsWith('projects.') && flag.includes('.bullets'))
-      )
+      report.projects.forEach((item, idx) => {
+        const path = `projects.${idx}.bullets`
+        if (!next.pendingFlags.includes(path)) next.pendingFlags.push(path)
+      })
     }
     commit(next)
   }
@@ -397,11 +402,15 @@ export default function Builder({ resume, onUpdate, onBack }) {
     report.projects.forEach((item, idx) => {
       if (next.projects[idx]) next.projects[idx].bullets = item.bullets
     })
-    next.pendingFlags = (next.pendingFlags || []).filter((flag) => {
-      if (flag === 'basic.summary' || flag === 'evaluation') return false
-      if (flag.startsWith('experience.') && flag.includes('.bullets')) return false
-      if (flag.startsWith('projects.') && flag.includes('.bullets')) return false
-      return true
+    if (!next.pendingFlags.includes('basic.summary')) next.pendingFlags.push('basic.summary')
+    if (!next.pendingFlags.includes('evaluation')) next.pendingFlags.push('evaluation')
+    report.experience.forEach((item, idx) => {
+      const path = `experience.${idx}.bullets`
+      if (!next.pendingFlags.includes(path)) next.pendingFlags.push(path)
+    })
+    report.projects.forEach((item, idx) => {
+      const path = `projects.${idx}.bullets`
+      if (!next.pendingFlags.includes(path)) next.pendingFlags.push(path)
     })
     commit(next)
     setAi(null)
@@ -487,8 +496,18 @@ export default function Builder({ resume, onUpdate, onBack }) {
       })
       .filter(Boolean)
     if (next[kind].length === 0) {
-      if (kind === 'skills') next.skills.push({ id: `r_${Date.now().toString(36)}`, name: '', level: 70 })
-      else next[kind].push('')
+      const newId = `r_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`
+      if (kind === 'skills') {
+        next.skills.push({ id: newId, name: '', level: 70 })
+      } else if (kind === 'education') {
+        next.education.push({ id: newId, school: '', degree: '', major: '', start: '', end: '', gpa: '', note: '' })
+      } else if (kind === 'experience') {
+        next.experience.push({ id: newId, company: '', role: '', location: '', start: '', end: '', salary: '', bullets: [''] })
+      } else if (kind === 'projects') {
+        next.projects.push({ id: newId, name: '', role: '', start: '', end: '', link: '', bullets: [''] })
+      } else {
+        next[kind].push('')
+      }
     }
     commit(next)
   }

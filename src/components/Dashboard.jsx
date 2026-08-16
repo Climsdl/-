@@ -46,7 +46,7 @@ function formatTime(ts) {
   return `${date.getMonth() + 1}月${date.getDate()}日`
 }
 
-export default function Dashboard({ resumes, onCreate, onOpen, onDelete, onDuplicate }) {
+export default function Dashboard({ resumes, onCreate, onImport, onOpen, onDelete, onDuplicate }) {
   const avgCompletion = resumes.length
     ? Math.round(resumes.reduce((sum, r) => sum + completionOf(r), 0) / resumes.length)
     : 0
@@ -68,7 +68,7 @@ export default function Dashboard({ resumes, onCreate, onOpen, onDelete, onDupli
             模板库
           </button>
         </div>
-        <button className="btn btn-primary" onClick={onCreate}>
+        <button className="btn btn-primary" onClick={onImport}>
           <Plus size={17} />
           新建简历
         </button>
@@ -105,7 +105,7 @@ export default function Dashboard({ resumes, onCreate, onOpen, onDelete, onDupli
               <h2>我的简历</h2>
               <span>{resumes.length} 份</span>
             </div>
-            <button className="btn btn-ghost" onClick={onCreate}>
+            <button className="btn btn-ghost" onClick={onImport}>
               <Plus size={16} />
               新建
             </button>
@@ -114,7 +114,7 @@ export default function Dashboard({ resumes, onCreate, onOpen, onDelete, onDupli
             <div className="empty-state">
               <FolderOpen size={26} />
               <strong>还没有简历</strong>
-              <button className="btn btn-primary" onClick={onCreate}>
+              <button className="btn btn-primary" onClick={onImport}>
                 创建第一份
               </button>
             </div>

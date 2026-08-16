@@ -30,17 +30,30 @@ function Block({ title, children }) {
 
 export default function ParseReview({ parsed, onSave, onBack }) {
   const [draft, setDraft] = useState(() => structuredClone(parsed))
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
   const pending = new Set(draft.pendingFlags || [])
 
   const update = (path, value) => {
     const next = structuredClone(draft)
     setAtPath(next, path, value)
+    next.pendingFlags = (next.pendingFlags || []).filter((flag) => flag !== path)
     setDraft(next)
   }
 
   const updateList = (kind, index, patch) => {
     const next = structuredClone(draft)
     next[kind][index] = { ...next[kind][index], ...patch }
+    const key = Object.keys(patch)[0]
+    if (key === 'bullets') {
+      next.pendingFlags = (next.pendingFlags || []).filter(
+        (flag) => !flag.startsWith(`${kind}.${index}.bullets`)
+      )
+    } else if (key) {
+      next.pendingFlags = (next.pendingFlags || []).filter(
+        (flag) => flag !== `${kind}.${index}.${key}`
+      )
+    }
     setDraft(next)
   }
 
@@ -68,24 +81,44 @@ export default function ParseReview({ parsed, onSave, onBack }) {
   const removeItem = (kind, index) => {
     const next = structuredClone(draft)
     next[kind].splice(index, 1)
+    const prefix = `${kind}.`
+    next.pendingFlags = (next.pendingFlags || [])
+      .map((flag) => {
+        if (!flag.startsWith(prefix)) return flag
+        const match = flag.match(new RegExp(`^${kind}\\.(\\d+)(.*)$`))
+        if (!match) return flag
+        const itemIndex = Number(match[1])
+        if (itemIndex === index) return null
+        if (itemIndex > index) return `${kind}.${itemIndex - 1}${match[2]}`
+        return flag
+      })
+      .filter(Boolean)
     setDraft(next)
   }
 
   const save = async () => {
-    const fallback = createBlankResume()
-    const resume = {
-      ...fallback,
-      ...draft,
-      id: draft.id || fallback.id,
-      title: draft.basic?.name ? `${draft.basic.name}的简历` : '未命名简历',
-      education: draft.education?.length ? draft.education : fallback.education,
-      experience: draft.experience?.length ? draft.experience : fallback.experience,
-      projects: draft.projects?.length ? draft.projects : fallback.projects,
-      skills: draft.skills?.length ? draft.skills : fallback.skills,
-      certificates: draft.certificates?.length ? draft.certificates : fallback.certificates
+    setSaveError('')
+    setSaving(true)
+    try {
+      const fallback = createBlankResume()
+      const resume = {
+        ...fallback,
+        ...draft,
+        id: draft.id || fallback.id,
+        title: draft.basic?.name ? `${draft.basic.name}的简历` : '未命名简历',
+        education: draft.education?.length ? draft.education : fallback.education,
+        experience: draft.experience?.length ? draft.experience : fallback.experience,
+        projects: draft.projects?.length ? draft.projects : fallback.projects,
+        skills: draft.skills?.length ? draft.skills : fallback.skills,
+        certificates: draft.certificates?.length ? draft.certificates : fallback.certificates
+      }
+      await saveResume(resume)
+      onSave(resume)
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : '保存失败，请重试')
+    } finally {
+      setSaving(false)
     }
-    await saveResume(resume)
-    onSave(resume)
   }
 
   const bulletsValue = (items) => (Array.isArray(items) ? items.join('\n') : '')
@@ -243,9 +276,10 @@ export default function ParseReview({ parsed, onSave, onBack }) {
         </Block>
 
         <footer className="review-actions">
-          <button className="btn btn-primary" onClick={save}>
+          {saveError && <p className="import-error" role="alert">{saveError}</p>}
+          <button className="btn btn-primary" disabled={saving} onClick={save}>
             <Save size={16} />
-            保存并进入编辑
+            {saving ? '保存中' : '保存并进入编辑'}
           </button>
         </footer>
       </section>

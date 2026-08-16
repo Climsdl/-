@@ -4,7 +4,8 @@ import Dashboard from './components/Dashboard.jsx'
 import ImportPage from './components/ImportPage.jsx'
 import ParseReview from './components/ParseReview.jsx'
 import { createResume, createSampleResume } from './data/sample.js'
-import { loadResumes, saveResumes, uid } from './lib/storage.js'
+import { deleteResume, duplicateResume, saveResume } from './lib/idb.js'
+import { loadResumes, saveResumes } from './lib/storage.js'
 
 export default function App() {
   const [resumes, setResumes] = useState(() => {
@@ -23,6 +24,7 @@ export default function App() {
 
   const handleCreate = (templateId) => {
     const resume = createResume({ templateId: templateId || 'classic', title: '未命名简历' })
+    saveResume(resume)
     setResumes((list) => [resume, ...list])
     setActiveId(resume.id)
   }
@@ -39,65 +41,59 @@ export default function App() {
   }
 
   const handleUpdate = (updated) => {
+    saveResume(updated)
     setResumes((list) => list.map((r) => (r.id === updated.id ? updated : r)))
   }
 
   const handleDelete = (id) => {
     if (!window.confirm('确定删除这份简历吗？')) return
+    deleteResume(id)
     setResumes((list) => list.filter((r) => r.id !== id))
     if (activeId === id) setActiveId(null)
   }
 
-  const handleDuplicate = (id) => {
-    const source = resumes.find((r) => r.id === id)
-    if (!source) return
-    const copy = structuredClone(source)
-    copy.id = uid()
-    copy.title = `${source.title || '未命名简历'} 副本`
-    copy.updatedAt = Date.now()
-    setResumes((list) => [copy, ...list])
-  }
-
-  if (view === 'import') {
-    return (
-      <ImportPage
-        onCancel={() => setView('dashboard')}
-        onParsed={handleParsed}
-      />
-    )
-  }
-
-  if (view === 'review' && parsed) {
-    return (
-      <ParseReview
-        parsed={parsed}
-        onBack={() => setView('import')}
-        onSave={handleReviewSave}
-      />
-    )
-  }
-
-  if (!activeResume) {
-    return (
-      <Dashboard
-        resumes={resumes}
-        onCreate={() => { handleCreate(); setView('builder') }}
-        onOpen={setActiveId}
-        onDelete={handleDelete}
-        onDuplicate={handleDuplicate}
-      />
-    )
+  const handleDuplicate = async (id) => {
+    const copy = await duplicateResume(id)
+    if (copy) setResumes((list) => [copy, ...list])
   }
 
   return (
-    <Builder
-      key={activeResume.id}
-      resume={activeResume}
-      onUpdate={handleUpdate}
-      onBack={() => {
-        setActiveId(null)
-        setView('dashboard')
-      }}
-    />
+    <>
+      <div className={view === 'import' ? '' : 'hidden-view'}>
+        <ImportPage
+          onCancel={() => setView('dashboard')}
+          onParsed={handleParsed}
+        />
+      </div>
+      {view === 'review' && parsed && (
+        <ParseReview
+          parsed={parsed}
+          onBack={() => setView('import')}
+          onSave={handleReviewSave}
+        />
+      )}
+      {view !== 'import' && view !== 'review' && (
+        activeResume ? (
+          <Builder
+            key={activeResume.id}
+            resume={activeResume}
+            onUpdate={handleUpdate}
+            onBack={() => {
+              setActiveId(null)
+              setView('dashboard')
+            }}
+          />
+        ) : (
+          <Dashboard
+            resumes={resumes}
+            onImport={() => setView('import')}
+            onCreate={() => { handleCreate(); setView('builder') }}
+            onOpen={setActiveId}
+            onDelete={handleDelete}
+            onDuplicate={handleDuplicate}
+          />
+        )
+      )}
+    </>
   )
 }

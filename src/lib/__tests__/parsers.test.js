@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseText } from '../parsers.js'
+import { parseText, parseWord } from '../parsers.js'
 
 describe('parsers', () => {
   it('normalizes pasted text', () => {
@@ -15,5 +15,9 @@ describe('parsers', () => {
 
   it('returns empty string for blank input', () => {
     expect(parseText('   \u3000 \r\n')).toBe('')
+  })
+
+  it('rejects legacy doc files with a clear message', async () => {
+    await expect(parseWord({ name: 'a.doc' })).rejects.toThrow(/docx/)
   })
 })

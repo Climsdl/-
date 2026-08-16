@@ -21,8 +21,9 @@ export async function parsePdf(file) {
   const worker = await import('pdfjs-dist/build/pdf.worker.min.mjs?url')
   pdfjs.GlobalWorkerOptions.workerSrc = worker.default
   const arrayBuffer = await file.arrayBuffer()
-  const doc = await pdfjs.getDocument({ data: arrayBuffer }).promise
+  const loadingTask = pdfjs.getDocument({ data: arrayBuffer })
   try {
+    const doc = await loadingTask.promise
     const pages = []
     for (let i = 1; i <= doc.numPages; i += 1) {
       const page = await doc.getPage(i)
@@ -31,6 +32,10 @@ export async function parsePdf(file) {
     }
     return parseText(pages.join('\n'))
   } finally {
-    await doc.destroy()
+    try {
+      await loadingTask.destroy()
+    } catch {
+      // Cleanup failure should not mask the original parse error.
+    }
   }
 }

@@ -20,6 +20,7 @@ export default function App() {
       const idbRows = await listResumes()
       if (cancelled) return
       if (idbRows.length > 0) {
+        clearStoredResumes()
         setResumes(idbRows)
         return
       }

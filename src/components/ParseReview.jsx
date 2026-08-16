@@ -129,7 +129,7 @@ export default function ParseReview({ parsed, onSave, onBack }) {
         <ArrowLeft size={17} />
         返回
       </button>
-      <section className="review-panel">
+      <fieldset className="review-panel" disabled={saving}>
         <header className="review-head">
           <div>
             <h2>确认解析结果</h2>
@@ -282,7 +282,7 @@ export default function ParseReview({ parsed, onSave, onBack }) {
             {saving ? '保存中' : '保存并进入编辑'}
           </button>
         </footer>
-      </section>
+      </fieldset>
     </main>
   )
 }

@@ -4,8 +4,8 @@ import Dashboard from './components/Dashboard.jsx'
 import ImportPage from './components/ImportPage.jsx'
 import ParseReview from './components/ParseReview.jsx'
 import { createResume, createSampleResume } from './data/sample.js'
-import { deleteResume, duplicateResume, saveResume } from './lib/idb.js'
-import { loadResumes, saveResumes } from './lib/storage.js'
+import { deleteResume, saveResume } from './lib/idb.js'
+import { loadResumes, saveResumes, uid } from './lib/storage.js'
 
 export default function App() {
   const [resumes, setResumes] = useState(() => {
@@ -24,7 +24,7 @@ export default function App() {
 
   const handleCreate = (templateId) => {
     const resume = createResume({ templateId: templateId || 'classic', title: '未命名简历' })
-    saveResume(resume)
+    saveResume(resume).catch(() => window.alert('本地保存失败，请检查浏览器存储'))
     setResumes((list) => [resume, ...list])
     setActiveId(resume.id)
   }
@@ -41,20 +41,30 @@ export default function App() {
   }
 
   const handleUpdate = (updated) => {
-    saveResume(updated)
+    saveResume(updated).catch(() => window.alert('本地保存失败，请检查浏览器存储'))
     setResumes((list) => list.map((r) => (r.id === updated.id ? updated : r)))
   }
 
   const handleDelete = (id) => {
     if (!window.confirm('确定删除这份简历吗？')) return
-    deleteResume(id)
+    deleteResume(id).catch(() => window.alert('本地删除失败，请重试'))
     setResumes((list) => list.filter((r) => r.id !== id))
     if (activeId === id) setActiveId(null)
   }
 
   const handleDuplicate = async (id) => {
-    const copy = await duplicateResume(id)
-    if (copy) setResumes((list) => [copy, ...list])
+    const source = resumes.find((r) => r.id === id)
+    if (!source) return
+    const copy = structuredClone(source)
+    copy.id = uid()
+    copy.title = `${source.title || '未命名简历'} 副本`
+    copy.updatedAt = Date.now()
+    try {
+      await saveResume(copy)
+      setResumes((list) => [copy, ...list])
+    } catch {
+      window.alert('复制失败，请重试')
+    }
   }
 
   return (

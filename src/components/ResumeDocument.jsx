@@ -286,6 +286,9 @@ export default function ResumeDocument({
         {education.some((e) => e.school || e.major) ? (
           <Section title="教育经历">{renderEducation()}</Section>
         ) : null}
+        {projects.some((p) => p.name || p.link || p.bullets.join('')) ? (
+          <Section title="项目经历">{renderEntries(projects, 'projects', 'bullets')}</Section>
+        ) : null}
         {basic.summary || evaluation ? (
           <Section title="自我介绍">
             <div className="rv-summary">

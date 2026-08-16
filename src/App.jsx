@@ -23,7 +23,7 @@ export default function App() {
   const activeResume = resumes.find((r) => r.id === activeId) || null
 
   const handleCreate = (templateId) => {
-    const resume = createResume({ templateId: templateId || 'classic', title: '未命名简历' })
+    const resume = createResume({ templateId: templateId || 'wps-blue', title: '未命名简历' })
     saveResume(resume).catch(() => window.alert('本地保存失败，请检查浏览器存储'))
     setResumes((list) => [resume, ...list])
     setActiveId(resume.id)

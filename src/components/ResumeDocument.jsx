@@ -191,7 +191,7 @@ export default function ResumeDocument({
             {experience.some((e) => e.company || e.role || e.bullets.join('')) ? (
               <Section title="工作经历">{renderEntries(experience, 'experience', 'bullets')}</Section>
             ) : null}
-            {projects.some((p) => p.name || p.bullets.join('')) ? (
+            {projects.some((p) => p.name || p.link || p.bullets.join('')) ? (
               <Section title="项目经历">{renderEntries(projects, 'projects', 'bullets', true)}</Section>
             ) : null}
             {evaluation ? (
@@ -236,7 +236,7 @@ export default function ResumeDocument({
         {experience.some((e) => e.company || e.role || e.bullets.join('')) ? (
           <Section title="工作经历">{renderEntries(experience, 'experience', 'bullets')}</Section>
         ) : null}
-        {projects.some((p) => p.name || p.bullets.join('')) ? (
+        {projects.some((p) => p.name || p.link || p.bullets.join('')) ? (
           <Section title="项目经历">{renderEntries(projects, 'projects', 'bullets', true)}</Section>
         ) : null}
         {certificates.some((c) => c) ? (

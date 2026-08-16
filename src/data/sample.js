@@ -1,87 +1,35 @@
+import { createBlankResume } from '../lib/resumeModel.js'
 import { uid } from '../lib/storage.js'
 
 export function createResume(overrides = {}) {
+  const blank = createBlankResume({ title: '未命名简历', templateId: 'wps-blue' })
   return {
-    id: uid(),
-    title: '未命名简历',
-    templateId: 'classic',
-    updatedAt: Date.now(),
-    basic: {
-      name: '',
-      headline: '',
-      phone: '',
-      email: '',
-      location: '',
-      years: '',
-      website: '',
-      summary: '',
-      avatarColor: '#1E3A5F'
-    },
-    education: [
-      {
-        id: uid(),
-        school: '',
-        degree: '',
-        major: '',
-        start: '',
-        end: '',
-        gpa: '',
-        note: ''
-      }
-    ],
-    experience: [
-      {
-        id: uid(),
-        company: '',
-        role: '',
-        location: '',
-        start: '',
-        end: '',
-        bullets: ['']
-      }
-    ],
-    projects: [
-      {
-        id: uid(),
-        name: '',
-        role: '',
-        start: '',
-        end: '',
-        link: '',
-        bullets: ['']
-      }
-    ],
-    skills: [
-      { id: uid(), name: '', level: 80 },
-      { id: uid(), name: '', level: 60 }
-    ],
-    certificates: [''],
-    evaluation: '',
-    target: {
-      role: '',
-      industry: '',
-      jd: ''
-    },
-    ...overrides
+    ...blank,
+    ...overrides,
+    id: overrides.id || blank.id,
+    basic: { ...blank.basic, ...(overrides.basic || {}) },
+    target: { ...blank.target, ...(overrides.target || {}) }
   }
 }
 
 export function createSampleResume() {
   return createResume({
     title: '产品经理示例',
-    templateId: 'modern',
+    templateId: 'wps-blue',
     updatedAt: Date.now(),
     basic: {
       name: '林晓',
+      gender: '女',
+      birthday: '1996.08',
       headline: '高级产品经理',
       phone: '138 0000 1234',
       email: 'lin.xiao@example.com',
       location: '上海',
       years: '6 年',
       website: 'linxiao.design',
+      photoDataUrl: '',
       summary:
-        '6 年 B 端 SaaS 产品经验，专注企业协作与数据产品方向。主导 0-1 产品孵化与商业化增长，擅长需求洞察、方案设计、跨团队推进与数据驱动决策。',
-      avatarColor: '#2563EB'
+        '6 年 B 端 SaaS 产品经验，专注企业协作与数据产品方向。主导 0-1 产品孵化与商业化增长，擅长需求洞察、方案设计、跨团队推进与数据驱动决策。'
     },
     education: [
       {
@@ -148,6 +96,10 @@ export function createSampleResume() {
     target: {
       role: '高级产品经理',
       industry: '互联网 / SaaS',
+      city: '上海',
+      salary: '面议',
+      jobType: '全职',
+      notes: '',
       jd: '负责企业级 SaaS 产品规划与商业化增长，深入理解客户场景，推动跨团队协作并持续优化核心指标。'
     }
   })

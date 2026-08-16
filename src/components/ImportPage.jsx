@@ -4,6 +4,7 @@ import { parsePdf, parseText, parseWord } from '../lib/parsers.js'
 import { parseResumeWithAI } from '../lib/deepseek.js'
 
 const MAX_PHOTO_BYTES = 2 * 1024 * 1024
+const ALLOWED_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 
 export default function ImportPage({ onParsed, onCancel }) {
   const [mode, setMode] = useState('text')
@@ -16,11 +17,13 @@ export default function ImportPage({ onParsed, onCancel }) {
   const readPhoto = (event) => {
     const selected = event.target.files?.[0]
     if (!selected) return
-    if (!selected.type.startsWith('image/')) {
+    if (!ALLOWED_PHOTO_TYPES.includes(selected.type)) {
+      setPhotoDataUrl('')
       setError('请选择图片文件')
       return
     }
     if (selected.size > MAX_PHOTO_BYTES) {
+      setPhotoDataUrl('')
       setError('照片不能超过 2MB')
       return
     }
@@ -39,6 +42,12 @@ export default function ImportPage({ onParsed, onCancel }) {
     try {
       if (mode !== 'text' && !file) {
         throw new Error('请先选择文件')
+      }
+      if (mode === 'pdf' && !/\.pdf$/i.test(file.name)) {
+        throw new Error('请选择 PDF 文件')
+      }
+      if (mode === 'word' && /\.pdf$/i.test(file.name)) {
+        throw new Error('请选择 Word 文件')
       }
       const text =
         mode === 'text'

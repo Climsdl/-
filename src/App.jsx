@@ -6,7 +6,7 @@ import ParseReview from './components/ParseReview.jsx'
 import { createResume } from './data/sample.js'
 import { deleteResume, listResumes, saveResume } from './lib/idb.js'
 import { uid } from './lib/resumeModel.js'
-import { loadResumes } from './lib/storage.js'
+import { clearStoredResumes, loadResumes } from './lib/storage.js'
 
 export default function App() {
   const [resumes, setResumes] = useState(() => loadResumes())
@@ -28,6 +28,7 @@ export default function App() {
         for (const row of localRows) {
           await saveResume(row)
         }
+        clearStoredResumes()
         if (!cancelled) setResumes(localRows)
       }
     })()

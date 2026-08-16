@@ -22,3 +22,11 @@ export function saveResumes(resumes) {
     // localStorage unavailable
   }
 }
+
+export function clearStoredResumes() {
+  try {
+    localStorage.removeItem(STORAGE_KEY)
+  } catch {
+    // localStorage unavailable
+  }
+}

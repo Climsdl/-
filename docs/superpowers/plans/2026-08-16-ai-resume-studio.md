@@ -959,6 +959,8 @@ git commit -m "feat: add ai parse review page"
 
 ## Task 8: 三套 WPS 风格模板
 
+> **Review amendment:** The committed implementation may differ from the sketch below. Requirements: three templates (`wps-blue`, `wps-classic`, `wps-design`), photo on all templates, project `link` rendered, job intention fields usable, inline editing preserved, and A4 preview/export styles consistent.
+
 **Files:**
 - Modify: `src/data/templates.js`
 - Modify: `src/components/ResumeDocument.jsx`

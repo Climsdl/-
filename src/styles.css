@@ -1655,6 +1655,13 @@ textarea:focus-visible {
   overflow: visible;
 }
 
+.export-sheet .rv-entry,
+.export-sheet .rv-section,
+.export-sheet .wps-photo-wrap {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
 @media print {
   .builder-topbar,
   .builder-editor,

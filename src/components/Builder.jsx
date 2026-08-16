@@ -408,10 +408,12 @@ export default function Builder({ resume, onUpdate, onBack }) {
   }
 
   const handleExportPdf = async () => {
+    if (exporting) return
     setExporting('pdf')
     try {
       await exportPdf(exportNodeRef.current, resume.title)
-    } catch {
+    } catch (err) {
+      console.error(err)
       window.alert('PDF 导出失败，请重试')
     } finally {
       setExporting('')
@@ -419,6 +421,7 @@ export default function Builder({ resume, onUpdate, onBack }) {
   }
 
   const handleExportWord = () => {
+    if (exporting) return
     setExporting('word')
     window.setTimeout(() => {
       exportWord(exportNodeRef.current, resume.title)
@@ -732,15 +735,15 @@ export default function Builder({ resume, onUpdate, onBack }) {
             <Sparkles size={16} />
             AI 全文优化
           </button>
-          <button className="btn" onClick={handleExportPdf} disabled={exporting === 'pdf'}>
+          <button className="btn" onClick={handleExportPdf} disabled={exporting !== ''}>
             <Download size={16} />
             {exporting === 'pdf' ? '生成中' : 'PDF'}
           </button>
-          <button className="btn" onClick={handleExportWord} disabled={exporting === 'word'}>
+          <button className="btn" onClick={handleExportWord} disabled={exporting !== ''}>
             <FileText size={16} />
-            Word
+            {exporting === 'word' ? '生成中' : 'Word'}
           </button>
-          <button className="btn btn-icon" onClick={() => window.print()} aria-label="打印">
+          <button className="btn btn-icon" onClick={() => window.print()} disabled={exporting !== ''} aria-label="打印">
             <Printer size={16} />
           </button>
         </div>

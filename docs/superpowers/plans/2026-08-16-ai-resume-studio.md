@@ -1098,6 +1098,8 @@ git commit -m "feat: upgrade builder with new fields and ai integration"
 
 ## Task 10: 首页与数据源切换
 
+> **Review amendment:** The committed implementation may differ from the sketch. Required: App loads resumes from IndexedDB on startup, migrates existing localStorage rows into IndexedDB once, stops writing the full resume list to localStorage, removes automatic sample seeding, and keeps create/update/delete/duplicate working through IndexedDB.
+
 **Files:**
 - Modify: `src/components/Dashboard.jsx`
 - Modify: `src/App.jsx`

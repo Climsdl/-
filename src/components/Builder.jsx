@@ -86,7 +86,7 @@ function estimateMatchScore(resume, summary, evaluation, experience, projects) {
 
 function Field({ label, value, onChange, placeholder = '', type = 'text', textarea = false, rows = 3, pendingLabel = '', ...rest }) {
   return (
-    <label className="field" data-pending={pendingLabel ? 'true' : undefined} {...rest}>
+    <label className="field" data-pending={pendingLabel || undefined} {...rest}>
       <span>
         {label}
         {pendingLabel && <em className="pending-chip">待确认</em>}
@@ -160,7 +160,13 @@ export default function Builder({ resume, onUpdate, onBack }) {
     reader.readAsDataURL(selected)
   }
 
-  const pendingFor = (path) => (resume.pendingFlags.includes(path) ? path : '')
+  const pendingFor = (path) => {
+    if (resume.pendingFlags.includes(path)) return path
+    if (path.endsWith('.bullets')) {
+      return resume.pendingFlags.find((flag) => flag.startsWith(`${path}.`)) || ''
+    }
+    return ''
+  }
 
   const pendingModuleToStep = {
     basic: 0,
@@ -179,7 +185,12 @@ export default function Builder({ resume, onUpdate, onBack }) {
   const handlePendingClick = () => {
     if (pendingStepIndex >= 0) setActiveStep(pendingStepIndex)
     window.setTimeout(
-      () => document.querySelector('[data-pending]')?.scrollIntoView({ behavior: 'smooth' }),
+      () => {
+        const exact = document.querySelector(`[data-pending="${firstPendingFlag}"]`)
+        const prefixed = document.querySelector(`[data-pending^="${firstPendingFlag}"]`)
+        const fallback = document.querySelector('[data-pending]')
+        ;(exact || prefixed || fallback)?.scrollIntoView({ behavior: 'smooth' })
+      },
       60
     )
   }
@@ -608,7 +619,7 @@ export default function Builder({ resume, onUpdate, onBack }) {
               value={skill.name}
               onChange={(v) => updateNestedList('skills', idx, { name: v })}
             />
-            <label className="field skill-level">
+            <label className="field skill-level" data-pending={pendingFor(`skills.${idx}.level`) || undefined}>
               <span>
                 熟练度 {skill.level}%
                 {pendingFor(`skills.${idx}.level`) && <em className="pending-chip">待确认</em>}

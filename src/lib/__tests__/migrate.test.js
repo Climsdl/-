@@ -48,13 +48,19 @@ describe('hydrateResumes', () => {
     vi.stubGlobal(
       'localStorage',
       mockLocalStorage({
-        [STORAGE_KEY]: JSON.stringify([{ id: 'missing-fields' }, valid])
+        [STORAGE_KEY]: JSON.stringify([
+          { id: 'missing-fields' },
+          { id: 'nested-bad', basic: {}, experience: [{ company: 'X' }] },
+          valid
+        ])
       })
     )
     const rows = await hydrateResumes()
-    expect(rows).toHaveLength(1)
-    expect(rows[0].title).toBe('有效客户')
-    expect(rows[0].basic.name).toBe('')
+    expect(rows).toHaveLength(2)
+    const nested = rows.find((row) => row.id === 'nested-bad')
+    expect(nested.experience[0].bullets).toEqual([''])
+    const migratedValid = rows.find((row) => row.title === '有效客户')
+    expect(migratedValid.basic.name).toBe('')
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
   })
 

@@ -1,6 +1,69 @@
 import { listResumes, saveResume } from './idb.js'
-import { createBlankResume } from './resumeModel.js'
+import { createBlankResume, uid } from './resumeModel.js'
 import { clearStoredResumes, loadResumes } from './storage.js'
+
+function normalizeEducation(item) {
+  if (!item || typeof item !== 'object') return null
+  return {
+    school: '',
+    degree: '',
+    major: '',
+    start: '',
+    end: '',
+    gpa: '',
+    note: '',
+    ...item,
+    id: item.id || uid()
+  }
+}
+
+function normalizeExperience(item) {
+  if (!item || typeof item !== 'object') return null
+  return {
+    company: '',
+    role: '',
+    location: '',
+    start: '',
+    end: '',
+    salary: '',
+    bullets: [''],
+    ...item,
+    id: item.id || uid(),
+    bullets: Array.isArray(item.bullets) ? item.bullets : ['']
+  }
+}
+
+function normalizeProject(item) {
+  if (!item || typeof item !== 'object') return null
+  return {
+    name: '',
+    role: '',
+    start: '',
+    end: '',
+    link: '',
+    bullets: [''],
+    ...item,
+    id: item.id || uid(),
+    bullets: Array.isArray(item.bullets) ? item.bullets : ['']
+  }
+}
+
+function normalizeSkill(item) {
+  if (!item || typeof item !== 'object') return null
+  const rawLevel = Number(item.level)
+  return {
+    name: '',
+    level: 80,
+    ...item,
+    id: item.id || uid(),
+    level: Number.isFinite(rawLevel) ? Math.max(0, Math.min(100, rawLevel)) : 80
+  }
+}
+
+function normalizeList(items, normalize, fallback) {
+  const list = Array.isArray(items) ? items.map(normalize).filter(Boolean) : []
+  return list.length ? list : fallback
+}
 
 function normalizeLegacyRow(row) {
   if (!row || typeof row !== 'object' || !row.id || !row.basic || typeof row.basic !== 'object') {
@@ -12,11 +75,16 @@ function normalizeLegacyRow(row) {
     ...row,
     id: row.id,
     basic: { ...blank.basic, ...(row.basic || {}) },
-    education: Array.isArray(row.education) && row.education.length ? row.education : blank.education,
-    experience: Array.isArray(row.experience) && row.experience.length ? row.experience : blank.experience,
-    projects: Array.isArray(row.projects) && row.projects.length ? row.projects : blank.projects,
-    skills: Array.isArray(row.skills) && row.skills.length ? row.skills : blank.skills,
-    certificates: Array.isArray(row.certificates) && row.certificates.length ? row.certificates : blank.certificates,
+    education: normalizeList(row.education, normalizeEducation, blank.education),
+    experience: normalizeList(row.experience, normalizeExperience, blank.experience),
+    projects: normalizeList(row.projects, normalizeProject, blank.projects),
+    skills: normalizeList(row.skills, normalizeSkill, blank.skills),
+    certificates: (() => {
+      const list = Array.isArray(row.certificates)
+        ? row.certificates.map((item) => String(item || '')).filter(Boolean)
+        : []
+      return list.length ? list : blank.certificates
+    })(),
     target: { ...blank.target, ...(row.target || {}) },
     pendingFlags: Array.isArray(row.pendingFlags) ? row.pendingFlags : []
   }

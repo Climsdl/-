@@ -825,6 +825,8 @@ git commit -m "feat: add resume import page"
 
 ## Task 7: 解析确认页
 
+> **Review amendment:** The snippet below is a compact illustration. The committed implementation must cover all parsed modules (基本信息、教育、工作、项目、技能、证书、自我评价、客户需求), pending flags, photo preview, save to IndexedDB, and App wiring for `import` / `review` / `builder` views.
+
 **Files:**
 - Create: `src/components/ParseReview.jsx`
 - Modify: `src/App.jsx`

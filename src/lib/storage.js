@@ -15,14 +15,6 @@ export function loadResumes() {
   }
 }
 
-export function saveResumes(resumes) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(resumes))
-  } catch {
-    // localStorage unavailable
-  }
-}
-
 export function clearStoredResumes() {
   try {
     localStorage.removeItem(STORAGE_KEY)

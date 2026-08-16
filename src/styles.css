@@ -1656,7 +1656,6 @@ textarea:focus-visible {
 }
 
 .export-sheet .rv-entry,
-.export-sheet .rv-section,
 .export-sheet .wps-photo-wrap {
   break-inside: avoid;
   page-break-inside: avoid;

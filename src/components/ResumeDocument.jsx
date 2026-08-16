@@ -287,7 +287,7 @@ export default function ResumeDocument({
           <Section title="教育经历">{renderEducation()}</Section>
         ) : null}
         {projects.some((p) => p.name || p.link || p.bullets.join('')) ? (
-          <Section title="项目经历">{renderEntries(projects, 'projects', 'bullets')}</Section>
+          <Section title="项目经历">{renderEntries(projects, 'projects', 'bullets', true)}</Section>
         ) : null}
         {basic.summary || evaluation ? (
           <Section title="自我介绍">

@@ -1030,6 +1030,8 @@ git commit -m "feat: add three wps style resume templates"
 
 ## Task 9: 编辑器升级
 
+> **Review amendment:** The committed implementation may differ from the sketch. Required: new fields (性别、生日、照片、月薪、城市、期望月薪、求职类型、备注), pending banner, DeepSeek-backed section optimization with local fallback, and full-resume optimization built from per-section DeepSeek calls (or local fallback) with replace/replace-all behavior preserved.
+
 **Files:**
 - Modify: `src/components/Builder.jsx`
 - Modify: `src/components/AiPanel.jsx`

@@ -350,41 +350,76 @@ function openDb() {
   })
 }
 
+function requestResult(request) {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
+  })
+}
+
+function transactionDone(tx) {
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => reject(tx.error)
+    tx.onabort = () => reject(tx.error)
+  })
+}
+
 async function withStore(mode, fn) {
   const db = await openDb()
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE, mode)
-    const store = tx.objectStore(STORE)
-    const result = fn(store)
-    tx.oncomplete = () => resolve(result)
-    tx.onerror = () => reject(tx.error)
-  })
+  const tx = db.transaction(STORE, mode)
+  const store = tx.objectStore(STORE)
+  const result = fn(store)
+  await transactionDone(tx)
+  return result
 }
 
 export async function listResumes() {
   return withStore('readonly', (store) => {
     const rows = []
-    store.openCursor().onsuccess = (event) => {
-      const cursor = event.target.result
+    const cursorRequest = store.openCursor()
+    cursorRequest.onsuccess = () => {
+      const cursor = cursorRequest.result
       if (cursor) {
         rows.push(cursor.value)
         cursor.continue()
       }
     }
-    return rows.sort((a, b) => b.updatedAt - a.updatedAt)
-  })
+    return rows
+  }).then((rows) => rows.sort((a, b) => b.updatedAt - a.updatedAt))
 }
 
 export async function getResume(id) {
-  return withStore('readonly', (store) => store.get(id))
+  const db = await openDb()
+  const tx = db.transaction(STORE, 'readonly')
+  const store = tx.objectStore(STORE)
+  const value = await requestResult(store.get(id))
+  await transactionDone(tx)
+  return value
 }
 
 export async function saveResume(resume) {
-  return withStore('readwrite', (store) => store.put({ ...resume, updatedAt: Date.now() }))
+  const db = await openDb()
+  const tx = db.transaction(STORE, 'readwrite')
+  const store = tx.objectStore(STORE)
+  await requestResult(store.put({ ...resume, updatedAt: Date.now() }))
+  await transactionDone(tx)
 }
 
 export async function deleteResume(id) {
-  return withStore('readwrite', (store) => store.delete(id))
+  const db = await openDb()
+  const tx = db.transaction(STORE, 'readwrite')
+  const store = tx.objectStore(STORE)
+  await requestResult(store.delete(id))
+  await transactionDone(tx)
+}
+
+export async function clearAllResumes() {
+  const db = await openDb()
+  const tx = db.transaction(STORE, 'readwrite')
+  const store = tx.objectStore(STORE)
+  await requestResult(store.clear())
+  await transactionDone(tx)
 }
 
 export async function duplicateResume(id) {

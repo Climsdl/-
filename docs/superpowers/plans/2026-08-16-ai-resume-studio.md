@@ -705,8 +705,9 @@ git commit -m "feat: add deepseek ai client"
 
 **Files:**
 - Create: `src/components/ImportPage.jsx`
-- Modify: `src/App.jsx`
 - Modify: `src/styles.css`
+
+> **Review amendment:** App routing is deferred to Task 7 so the intermediate commit stays buildable and no placeholder review view is needed.
 
 - [ ] **Step 1: 创建导入页组件**
 
@@ -804,53 +805,19 @@ export default function ImportPage({ onParsed, onCancel }) {
 
 注意：`import-textarea`、`upload-drop`、`photo-upload`、`photo-preview` 样式在 Task 6 Step 3 中实现。
 
-- [ ] **Step 2: 在 App 中接入导入流程**
-
-修改 `src/App.jsx`，增加 `view` 状态：`dashboard`、`import`、`review`、`builder`；导入完成后进入 `review`。
-
-```jsx
-const [view, setView] = useState('dashboard')
-const [parsed, setParsed] = useState(null)
-
-if (view === 'import') {
-  return (
-    <ImportPage
-      onCancel={() => setView('dashboard')}
-      onParsed={(data) => {
-        setParsed(data)
-        setView('review')
-      }}
-    />
-  )
-}
-
-if (view === 'review' && parsed) {
-  return (
-    <ParseReview
-      parsed={parsed}
-      onBack={() => setView('import')}
-      onSave={(resume) => {
-        setActiveId(resume.id)
-        setView('builder')
-      }}
-    />
-  )
-}
-```
-
-- [ ] **Step 3: 添加导入页样式**
+- [ ] **Step 2: 添加导入页样式**
 
 在 `src/styles.css` 增加 `.import-page`、`.import-tabs`、`.upload-drop`、`.photo-preview` 等类，沿用现有 8px 圆角与按钮体系。
 
-- [ ] **Step 4: 验证**
+- [ ] **Step 3: 验证**
 
 运行：`npm run build`
 预期：构建成功。
 
-- [ ] **Step 5: 提交**
+- [ ] **Step 4: 提交**
 
 ```bash
-git add src/components/ImportPage.jsx src/App.jsx src/styles.css
+git add src/components/ImportPage.jsx src/styles.css
 git commit -m "feat: add resume import page"
 ```
 
@@ -862,6 +829,8 @@ git commit -m "feat: add resume import page"
 - Create: `src/components/ParseReview.jsx`
 - Modify: `src/App.jsx`
 - Modify: `src/styles.css`
+
+> **Review amendment:** Task 7 is also responsible for wiring the `import` and `review` views into `App.jsx`.
 
 - [ ] **Step 1: 创建解析确认页**
 

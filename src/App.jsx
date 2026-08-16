@@ -3,22 +3,38 @@ import Builder from './components/Builder.jsx'
 import Dashboard from './components/Dashboard.jsx'
 import ImportPage from './components/ImportPage.jsx'
 import ParseReview from './components/ParseReview.jsx'
-import { createResume, createSampleResume } from './data/sample.js'
-import { deleteResume, saveResume } from './lib/idb.js'
-import { loadResumes, saveResumes, uid } from './lib/storage.js'
+import { createResume } from './data/sample.js'
+import { deleteResume, listResumes, saveResume } from './lib/idb.js'
+import { uid } from './lib/resumeModel.js'
+import { loadResumes } from './lib/storage.js'
 
 export default function App() {
-  const [resumes, setResumes] = useState(() => {
-    const stored = loadResumes()
-    return stored.length > 0 ? stored : [createSampleResume()]
-  })
+  const [resumes, setResumes] = useState(() => loadResumes())
   const [activeId, setActiveId] = useState(null)
   const [view, setView] = useState('dashboard')
   const [parsed, setParsed] = useState(null)
 
   useEffect(() => {
-    saveResumes(resumes)
-  }, [resumes])
+    let cancelled = false
+    ;(async () => {
+      const idbRows = await listResumes()
+      if (cancelled) return
+      if (idbRows.length > 0) {
+        setResumes(idbRows)
+        return
+      }
+      const localRows = loadResumes()
+      if (localRows.length > 0) {
+        for (const row of localRows) {
+          await saveResume(row)
+        }
+        if (!cancelled) setResumes(localRows)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const activeResume = resumes.find((r) => r.id === activeId) || null
 

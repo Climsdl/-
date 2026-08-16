@@ -158,7 +158,7 @@ export default function ParseReview({ parsed, onSave, onBack }) {
                 <Field label="开始时间" value={item.start || ''} pending={pending.has(`experience.${idx}.start`)} onChange={(v) => updateList('experience', idx, { start: v })} />
                 <Field label="结束时间" value={item.end || ''} pending={pending.has(`experience.${idx}.end`)} onChange={(v) => updateList('experience', idx, { end: v })} />
                 <Field label="月薪" value={item.salary || ''} pending={pending.has(`experience.${idx}.salary`)} onChange={(v) => updateList('experience', idx, { salary: v })} />
-                <Field className="field-wide" label="成果描述" textarea rows={4} value={bulletsValue(item.bullets)} pending={pending.has(`experience.${idx}.bullets.0`)} onChange={(v) => updateList('experience', idx, { bullets: v.split('\n') })} />
+                <Field className="field-wide" label="成果描述" textarea rows={4} value={bulletsValue(item.bullets)} pending={Array.from(pending).some((path) => path.startsWith(`experience.${idx}.bullets`))} onChange={(v) => updateList('experience', idx, { bullets: v.split('\n') })} />
               </div>
             </div>
           ))}
@@ -180,7 +180,7 @@ export default function ParseReview({ parsed, onSave, onBack }) {
                 <Field label="开始时间" value={item.start || ''} pending={pending.has(`projects.${idx}.start`)} onChange={(v) => updateList('projects', idx, { start: v })} />
                 <Field label="结束时间" value={item.end || ''} pending={pending.has(`projects.${idx}.end`)} onChange={(v) => updateList('projects', idx, { end: v })} />
                 <Field className="field-wide" label="项目/作品网址" value={item.link || ''} pending={pending.has(`projects.${idx}.link`)} onChange={(v) => updateList('projects', idx, { link: v })} />
-                <Field className="field-wide" label="项目描述" textarea rows={3} value={bulletsValue(item.bullets)} pending={pending.has(`projects.${idx}.bullets.0`)} onChange={(v) => updateList('projects', idx, { bullets: v.split('\n') })} />
+                <Field className="field-wide" label="项目描述" textarea rows={3} value={bulletsValue(item.bullets)} pending={Array.from(pending).some((path) => path.startsWith(`projects.${idx}.bullets`))} onChange={(v) => updateList('projects', idx, { bullets: v.split('\n') })} />
               </div>
             </div>
           ))}
@@ -196,7 +196,10 @@ export default function ParseReview({ parsed, onSave, onBack }) {
               <div className="skill-editor-row" key={skill.id || idx}>
                 <Field label="技能名称" value={skill.name || ''} pending={pending.has(`skills.${idx}.name`)} onChange={(v) => updateList('skills', idx, { name: v })} />
                 <label className="field skill-level">
-                  <span>熟练度 {skill.level || 0}%</span>
+                  <span>
+                    熟练度 {skill.level || 0}%
+                    {pending.has(`skills.${idx}.level`) && <em className="pending-chip">待确认</em>}
+                  </span>
                   <input type="range" min="0" max="100" value={skill.level || 0} onChange={(e) => updateList('skills', idx, { level: Number(e.target.value) })} />
                 </label>
                 <button className="icon-btn danger" onClick={() => removeItem('skills', idx)} aria-label="删除技能">

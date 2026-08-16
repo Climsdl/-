@@ -30,7 +30,8 @@ export default function App() {
             await saveResume(row)
           }
           clearStoredResumes()
-          if (!cancelled) setResumes(await listResumes())
+          const refreshed = await listResumes()
+          if (!cancelled) setResumes(refreshed)
           return
         }
         if (localRows.length > 0) {
@@ -104,6 +105,7 @@ export default function App() {
 
   return (
     <>
+      {startupError && <div className="startup-error" role="alert">{startupError}</div>}
       <div className={view === 'import' ? '' : 'hidden-view'}>
         <ImportPage
           onCancel={() => setView('dashboard')}

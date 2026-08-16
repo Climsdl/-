@@ -2391,3 +2391,15 @@ textarea:focus-visible {
   color: var(--muted);
   font-size: 14px;
 }
+
+.startup-error {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: #fff3cd;
+  color: #7c4a1d;
+  border-bottom: 1px solid #fcd9b8;
+  padding: 10px 20px;
+  text-align: center;
+  font-size: 13px;
+}

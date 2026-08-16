@@ -1,0 +1,618 @@
+import { useMemo, useRef, useState } from 'react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  Award,
+  Briefcase,
+  Check,
+  Download,
+  Eye,
+  FileText,
+  Folder,
+  GraduationCap,
+  LayoutTemplate,
+  PenLine,
+  Plus,
+  Printer,
+  Save,
+  Smile,
+  Sparkles,
+  Trash2,
+  User,
+  X
+} from 'lucide-react'
+import { templates } from '../data/templates.js'
+import { optimizeAll, optimizeSection } from '../lib/aiEngine.js'
+import { exportPdf, exportWord } from '../lib/exporters.js'
+import AiPanel from './AiPanel.jsx'
+import ResumeDocument from './ResumeDocument.jsx'
+
+const steps = [
+  { id: 'basic', label: '基本信息', icon: User },
+  { id: 'education', label: '教育经历', icon: GraduationCap },
+  { id: 'experience', label: '工作经历', icon: Briefcase },
+  { id: 'projects', label: '项目经历', icon: Folder },
+  { id: 'skills', label: '技能证书', icon: Award },
+  { id: 'evaluation', label: '自我评价', icon: Smile }
+]
+
+function setAtPath(obj, dottedPath, value) {
+  const parts = dottedPath.split('.')
+  let target = obj
+  for (let i = 0; i < parts.length - 1; i += 1) {
+    target = target[parts[i]]
+  }
+  target[parts[parts.length - 1]] = value
+  return obj
+}
+
+function Field({ label, value, onChange, placeholder = '', type = 'text', textarea = false, rows = 3 }) {
+  return (
+    <label className="field">
+      <span>{label}</span>
+      {textarea ? (
+        <textarea value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} rows={rows} />
+      ) : (
+        <input type={type} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />
+      )}
+    </label>
+  )
+}
+
+function EntryCard({ index, onRemove, children }) {
+  return (
+    <div className="entry-card">
+      <div className="entry-card-head">
+        <span className="entry-index">{index}</span>
+        <button className="icon-btn danger" onClick={onRemove} aria-label="删除">
+          <Trash2 size={16} />
+        </button>
+      </div>
+      {children}
+    </div>
+  )
+}
+
+export default function Builder({ resume, onUpdate, onBack }) {
+  const [activeStep, setActiveStep] = useState(0)
+  const [mobileView, setMobileView] = useState('edit')
+  const [inlineEdit, setInlineEdit] = useState(false)
+  const [templateMenu, setTemplateMenu] = useState(false)
+  const [ai, setAi] = useState(null)
+  const [exporting, setExporting] = useState('')
+  const [saving, setSaving] = useState(false)
+  const exportNodeRef = useRef(null)
+
+  const commit = (nextResume) => {
+    setSaving(true)
+    onUpdate({ ...nextResume, updatedAt: Date.now() })
+    window.setTimeout(() => setSaving(false), 500)
+  }
+
+  const updateField = (path, value) => {
+    const next = structuredClone(resume)
+    setAtPath(next, path, value)
+    commit(next)
+  }
+
+  const completion = useMemo(() => {
+    const checks = [
+      resume.basic.name,
+      resume.basic.headline,
+      resume.basic.phone,
+      resume.basic.email,
+      resume.basic.summary,
+      resume.education[0]?.school,
+      resume.experience[0]?.company,
+      resume.experience[0]?.bullets.join(''),
+      resume.projects[0]?.name,
+      resume.skills.filter((s) => s.name).length,
+      resume.evaluation,
+      resume.target.jd
+    ]
+    const filled = checks.filter((v) => v && String(v).trim()).length
+    return Math.round((filled / checks.length) * 100)
+  }, [resume])
+
+  const wait = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms))
+
+  const runSectionAi = async (kind, path, text, title) => {
+    setAi({
+      mode: 'section',
+      busy: true,
+      title,
+      path,
+      original: text,
+      optimized: '',
+      steps: ['读取内容', '识别薄弱表达', '重写结构', '生成结果'],
+      progress: 0
+    })
+    await wait(500)
+    setAi((cur) => ({ ...cur, progress: 1 }))
+    await wait(700)
+    const optimized = optimizeSection({ kind, text, resume })
+    setAi((cur) => ({
+      ...cur,
+      busy: false,
+      progress: 4,
+      optimized,
+      onChangeOptimized: (value) => setAi((latest) => ({ ...latest, optimized: value }))
+    }))
+  }
+
+  const runAllAi = async () => {
+    setAi({
+      mode: 'all',
+      busy: true,
+      steps: ['分析结构', '重写经历', '量化成果', '生成报告'],
+      progress: 0,
+      report: null
+    })
+    await wait(650)
+    setAi((cur) => ({ ...cur, progress: 1 }))
+    await wait(650)
+    setAi((cur) => ({ ...cur, progress: 2 }))
+    await wait(650)
+    const report = optimizeAll(resume)
+    const sections = [
+      {
+        key: 'summary',
+        label: '个人概述',
+        detail: report.summary || '优化后的概述'
+      },
+      {
+        key: 'experience',
+        label: '工作经历',
+        detail: `${report.experience.length} 段经历已按 STAR 重写`
+      },
+      {
+        key: 'projects',
+        label: '项目经历',
+        detail: `${report.projects.length} 个项目已量化表达`
+      },
+      {
+        key: 'evaluation',
+        label: '自我评价',
+        detail: report.evaluation || '优化后的自我评价'
+      }
+    ]
+    setAi((cur) => ({
+      ...cur,
+      progress: 4,
+      busy: false,
+      report: { ...report, sections }
+    }))
+  }
+
+  const replaceAi = (key, value) => {
+    if (ai.mode === 'section') {
+      updateField(key, value)
+      setAi(null)
+      return
+    }
+    if (!ai.report) return
+    const report = ai.report
+    const next = structuredClone(resume)
+    if (key === 'summary') next.basic.summary = report.summary
+    if (key === 'evaluation') next.evaluation = report.evaluation
+    if (key === 'experience') {
+      report.experience.forEach((item, idx) => {
+        if (next.experience[idx]) next.experience[idx].bullets = item.bullets
+      })
+    }
+    if (key === 'projects') {
+      report.projects.forEach((item, idx) => {
+        if (next.projects[idx]) next.projects[idx].bullets = item.bullets
+      })
+    }
+    commit(next)
+  }
+
+  const replaceAllAi = () => {
+    if (!ai?.report) return
+    const report = ai.report
+    const next = structuredClone(resume)
+    next.basic.summary = report.summary
+    next.evaluation = report.evaluation
+    report.experience.forEach((item, idx) => {
+      if (next.experience[idx]) next.experience[idx].bullets = item.bullets
+    })
+    report.projects.forEach((item, idx) => {
+      if (next.projects[idx]) next.projects[idx].bullets = item.bullets
+    })
+    commit(next)
+    setAi(null)
+  }
+
+  const handleExportPdf = async () => {
+    setExporting('pdf')
+    try {
+      await exportPdf(exportNodeRef.current, resume.title)
+    } finally {
+      setExporting('')
+    }
+  }
+
+  const handleExportWord = () => {
+    setExporting('word')
+    window.setTimeout(() => {
+      exportWord(exportNodeRef.current, resume.title)
+      setExporting('')
+    }, 60)
+  }
+
+  const updateNestedList = (kind, idx, patch) => {
+    const next = structuredClone(resume)
+    Object.assign(next[kind][idx], patch)
+    commit(next)
+  }
+
+  const addItem = (kind) => {
+    const next = structuredClone(resume)
+    const newId = `r_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`
+    if (kind === 'education') {
+      next.education.push({ id: newId, school: '', degree: '', major: '', start: '', end: '', gpa: '', note: '' })
+    }
+    if (kind === 'experience') {
+      next.experience.push({ id: newId, company: '', role: '', location: '', start: '', end: '', bullets: [''] })
+    }
+    if (kind === 'projects') {
+      next.projects.push({ id: newId, name: '', role: '', start: '', end: '', link: '', bullets: [''] })
+    }
+    if (kind === 'skills') {
+      next.skills.push({ id: newId, name: '', level: 70 })
+    }
+    if (kind === 'certificates') {
+      next.certificates.push('')
+    }
+    commit(next)
+  }
+
+  const removeItem = (kind, idx) => {
+    const next = structuredClone(resume)
+    next[kind].splice(idx, 1)
+    if (next[kind].length === 0) {
+      if (kind === 'skills') next.skills.push({ id: `r_${Date.now().toString(36)}`, name: '', level: 70 })
+      else next[kind].push('')
+    }
+    commit(next)
+  }
+
+  const renderBasic = () => (
+    <div className="fields-grid">
+      <Field label="姓名" value={resume.basic.name} onChange={(v) => updateField('basic.name', v)} />
+      <Field label="目标职位" value={resume.basic.headline} onChange={(v) => updateField('basic.headline', v)} />
+      <Field label="手机" value={resume.basic.phone} onChange={(v) => updateField('basic.phone', v)} />
+      <Field label="邮箱" value={resume.basic.email} onChange={(v) => updateField('basic.email', v)} />
+      <Field label="城市" value={resume.basic.location} onChange={(v) => updateField('basic.location', v)} />
+      <Field label="工作年限" value={resume.basic.years} onChange={(v) => updateField('basic.years', v)} />
+      <Field label="个人主页" value={resume.basic.website} onChange={(v) => updateField('basic.website', v)} />
+      <Field
+        label="个人概述"
+        textarea
+        rows={4}
+        value={resume.basic.summary}
+        onChange={(v) => updateField('basic.summary', v)}
+      />
+      <button className="ai-inline-btn" onClick={() => runSectionAi('summary', 'basic.summary', resume.basic.summary, '个人概述')}>
+        <Sparkles size={14} />
+        AI 优化
+      </button>
+    </div>
+  )
+
+  const renderEducation = () =>
+    resume.education.map((item, idx) => (
+      <EntryCard key={item.id} index={idx + 1} onRemove={() => removeItem('education', idx)}>
+        <div className="fields-grid">
+          <Field label="学校" value={item.school} onChange={(v) => updateNestedList('education', idx, { school: v })} />
+          <Field label="学历" value={item.degree} onChange={(v) => updateNestedList('education', idx, { degree: v })} />
+          <Field label="专业" value={item.major} onChange={(v) => updateNestedList('education', idx, { major: v })} />
+          <Field label="GPA" value={item.gpa} onChange={(v) => updateNestedList('education', idx, { gpa: v })} />
+          <Field label="开始时间" value={item.start} onChange={(v) => updateNestedList('education', idx, { start: v })} />
+          <Field label="结束时间" value={item.end} onChange={(v) => updateNestedList('education', idx, { end: v })} />
+          <div className="field-wide">
+            <Field label="补充说明" textarea rows={2} value={item.note} onChange={(v) => updateNestedList('education', idx, { note: v })} />
+          </div>
+        </div>
+      </EntryCard>
+    ))
+
+  const renderExperience = (kind) =>
+    resume[kind].map((item, idx) => (
+      <EntryCard key={item.id} index={idx + 1} onRemove={() => removeItem(kind, idx)}>
+        <div className="fields-grid">
+          <Field
+            label={kind === 'experience' ? '公司' : '项目名称'}
+            value={kind === 'experience' ? item.company : item.name}
+            onChange={(v) => updateNestedList(kind, idx, { [kind === 'experience' ? 'company' : 'name']: v })}
+          />
+          <Field
+            label={kind === 'experience' ? '职位' : '担任角色'}
+            value={item.role}
+            onChange={(v) => updateNestedList(kind, idx, { role: v })}
+          />
+          <Field label="地点" value={item.location} onChange={(v) => updateNestedList(kind, idx, { location: v })} />
+          <Field label="开始时间" value={item.start} onChange={(v) => updateNestedList(kind, idx, { start: v })} />
+          <Field label="结束时间" value={item.end} onChange={(v) => updateNestedList(kind, idx, { end: v })} />
+          {kind === 'projects' && (
+            <Field label="项目链接" value={item.link} onChange={(v) => updateNestedList(kind, idx, { link: v })} />
+          )}
+          <div className="field-wide">
+            <Field
+              label="成果描述"
+              textarea
+              rows={4}
+              value={item.bullets.join('\n')}
+              onChange={(v) =>
+                updateNestedList(kind, idx, {
+                  bullets: v.split('\n')
+                })
+              }
+            />
+            <button
+              className="ai-inline-btn"
+              onClick={() =>
+                runSectionAi(
+                  kind === 'experience' ? 'experience' : 'project',
+                  `${kind}.${idx}.bullets`,
+                  item.bullets.join('\n'),
+                  kind === 'experience' ? `${item.company || '工作'}经历` : `${item.name || '项目'}经历`
+                )
+              }
+            >
+              <Sparkles size={14} />
+              AI 优化
+            </button>
+          </div>
+        </div>
+      </EntryCard>
+    ))
+
+  const renderSkills = () => (
+    <>
+      <div className="skill-editor-list">
+        {resume.skills.map((skill, idx) => (
+          <div className="skill-editor-row" key={skill.id}>
+            <Field
+              label="技能名称"
+              value={skill.name}
+              onChange={(v) => updateNestedList('skills', idx, { name: v })}
+            />
+            <label className="field skill-level">
+              <span>熟练度 {skill.level}%</span>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                value={skill.level}
+                onChange={(e) => updateNestedList('skills', idx, { level: Number(e.target.value) })}
+              />
+            </label>
+            <button className="icon-btn danger" onClick={() => removeItem('skills', idx)} aria-label="删除技能">
+              <Trash2 size={16} />
+            </button>
+          </div>
+        ))}
+      </div>
+      <button className="btn btn-ghost btn-sm" onClick={() => addItem('skills')}>
+        <Plus size={15} />
+        添加技能
+      </button>
+      <div className="cert-editor">
+        <strong>证书荣誉</strong>
+        {resume.certificates.map((cert, idx) => (
+          <div className="cert-row" key={idx}>
+            <Field
+              label={`证书 ${idx + 1}`}
+              value={cert}
+              onChange={(v) => updateField(`certificates.${idx}`, v)}
+            />
+            <button className="icon-btn danger" onClick={() => removeItem('certificates', idx)} aria-label="删除证书">
+              <Trash2 size={16} />
+            </button>
+          </div>
+        ))}
+        <button className="btn btn-ghost btn-sm" onClick={() => addItem('certificates')}>
+          <Plus size={15} />
+          添加证书
+        </button>
+      </div>
+    </>
+  )
+
+  const renderEvaluation = () => (
+    <div className="fields-grid">
+      <Field
+        label="自我评价"
+        textarea
+        rows={5}
+        value={resume.evaluation}
+        onChange={(v) => updateField('evaluation', v)}
+      />
+      <button className="ai-inline-btn" onClick={() => runSectionAi('evaluation', 'evaluation', resume.evaluation, '自我评价')}>
+        <Sparkles size={14} />
+        AI 优化
+      </button>
+      <Field label="目标岗位" value={resume.target.role} onChange={(v) => updateField('target.role', v)} />
+      <Field label="目标行业" value={resume.target.industry} onChange={(v) => updateField('target.industry', v)} />
+      <div className="field-wide">
+        <Field
+          label="岗位 JD"
+          textarea
+          rows={5}
+          value={resume.target.jd}
+          onChange={(v) => updateField('target.jd', v)}
+        />
+      </div>
+    </div>
+  )
+
+  const stepContent = [renderBasic, renderEducation, () => renderExperience('experience'), () => renderExperience('projects'), renderSkills, renderEvaluation]
+
+  const template = templates.find((t) => t.id === resume.templateId) || templates[0]
+
+  return (
+    <div className={`builder ${mobileView === 'preview' ? 'preview-mode' : 'edit-mode'}`}>
+      <header className="builder-topbar">
+        <button className="back-btn" onClick={onBack}>
+          <ArrowLeft size={17} />
+          <span>返回</span>
+        </button>
+        <div className="builder-title">
+          <strong>{resume.title}</strong>
+          <span className={`save-state ${saving ? 'saving' : ''}`}>
+            <Save size={13} />
+            {saving ? '保存中' : '已自动保存'}
+          </span>
+        </div>
+        <div className="builder-actions">
+          <button className="btn btn-primary" onClick={runAllAi}>
+            <Sparkles size={16} />
+            AI 全文优化
+          </button>
+          <button className="btn" onClick={handleExportPdf} disabled={exporting === 'pdf'}>
+            <Download size={16} />
+            {exporting === 'pdf' ? '生成中' : 'PDF'}
+          </button>
+          <button className="btn" onClick={handleExportWord} disabled={exporting === 'word'}>
+            <FileText size={16} />
+            Word
+          </button>
+          <button className="btn btn-icon" onClick={() => window.print()} aria-label="打印">
+            <Printer size={16} />
+          </button>
+        </div>
+      </header>
+
+      <div className="mobile-switch" role="tablist">
+        <button className={mobileView === 'edit' ? 'active' : ''} onClick={() => setMobileView('edit')}>
+          <PenLine size={15} />
+          编辑
+        </button>
+        <button className={mobileView === 'preview' ? 'active' : ''} onClick={() => setMobileView('preview')}>
+          <Eye size={15} />
+          预览
+        </button>
+      </div>
+
+      <div className="builder-body">
+        <aside className="builder-editor">
+          <div className="step-nav">
+            {steps.map((step, idx) => {
+              const Icon = step.icon
+              return (
+                <button
+                  key={step.id}
+                  className={`step-item ${activeStep === idx ? 'active' : ''} ${idx < activeStep ? 'done' : ''}`}
+                  onClick={() => setActiveStep(idx)}
+                >
+                  <span className="step-icon">{idx < activeStep ? <Check size={14} /> : <Icon size={14} />}</span>
+                  <span>{step.label}</span>
+                </button>
+              )
+            })}
+          </div>
+          <div className="completion">
+            <div className="completion-label">
+              <span>完成度</span>
+              <strong>{completion}%</strong>
+            </div>
+            <div className="progress-track">
+              <span style={{ width: `${completion}%` }} />
+            </div>
+          </div>
+          <div className="step-panel">
+            <div className="step-panel-head">
+              <h2>{steps[activeStep].label}</h2>
+              <button className="add-btn" onClick={() => {
+                if (activeStep === 1) addItem('education')
+                if (activeStep === 2) addItem('experience')
+                if (activeStep === 3) addItem('projects')
+              }}>
+                <Plus size={15} />
+                添加
+              </button>
+            </div>
+            {stepContent[activeStep]()}
+            <div className="step-actions">
+              <button className="btn btn-ghost" disabled={activeStep === 0} onClick={() => setActiveStep(activeStep - 1)}>
+                <ArrowLeft size={15} />
+                上一步
+              </button>
+              <button
+                className="btn btn-primary"
+                onClick={() => (activeStep < 5 ? setActiveStep(activeStep + 1) : setMobileView('preview'))}
+              >
+                {activeStep < 5 ? '下一步' : '查看简历'}
+                <ArrowRight size={15} />
+              </button>
+            </div>
+          </div>
+        </aside>
+
+        <section className="builder-preview">
+          <div className="preview-toolbar">
+            <div className="template-select">
+              <button className="btn" onClick={() => setTemplateMenu(true)}>
+                <LayoutTemplate size={16} />
+                {template.name}
+              </button>
+              {templateMenu && (
+                <>
+                  <div className="menu-backdrop" onClick={() => setTemplateMenu(false)} />
+                  <div className="template-menu">
+                    {templates.map((t) => (
+                      <button
+                        key={t.id}
+                        className={resume.templateId === t.id ? 'active' : ''}
+                        onClick={() => {
+                          updateField('templateId', t.id)
+                          setTemplateMenu(false)
+                        }}
+                      >
+                        <span className="template-swatch" style={{ background: t.accent }} />
+                        <span>
+                          <strong>{t.name}</strong>
+                          <small>{t.category}</small>
+                        </span>
+                        {resume.templateId === t.id && <Check size={15} />}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+            <button className={`btn ${inlineEdit ? 'btn-primary' : ''}`} onClick={() => setInlineEdit(!inlineEdit)}>
+              <PenLine size={16} />
+              在线编辑
+            </button>
+          </div>
+          <div className="preview-scroll">
+            <div className="preview-canvas print-area">
+              <ResumeDocument
+                resume={resume}
+                templateId={resume.templateId}
+                editable={inlineEdit}
+                onFieldChange={updateField}
+              />
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div className="export-stage" aria-hidden="true">
+        <div ref={exportNodeRef} className="export-sheet">
+          <ResumeDocument resume={resume} templateId={resume.templateId} />
+        </div>
+      </div>
+
+      <AiPanel
+        ai={ai}
+        onClose={() => setAi(null)}
+        onReplace={replaceAi}
+        onReplaceAll={replaceAllAi}
+      />
+    </div>
+  )
+}

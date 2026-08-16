@@ -86,10 +86,10 @@ function estimateMatchScore(resume, summary, evaluation, experience, projects) {
 
 function Field({ label, value, onChange, placeholder = '', type = 'text', textarea = false, rows = 3, pendingLabel = '', ...rest }) {
   return (
-    <label className="field" {...rest}>
+    <label className="field" data-pending={pendingLabel ? 'true' : undefined} {...rest}>
       <span>
         {label}
-        {pendingLabel && <em className="pending-chip">{pendingLabel}</em>}
+        {pendingLabel && <em className="pending-chip">待确认</em>}
       </span>
       {textarea ? (
         <textarea value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} rows={rows} />
@@ -160,11 +160,7 @@ export default function Builder({ resume, onUpdate, onBack }) {
     reader.readAsDataURL(selected)
   }
 
-  const hasPendingIn = (...modules) =>
-    resume.pendingFlags.some((flag) => modules.includes(flag.split('.')[0]))
-
-  const pendingFlagIn = (...modules) =>
-    resume.pendingFlags.find((flag) => modules.includes(flag.split('.')[0])) || ''
+  const pendingFor = (path) => (resume.pendingFlags.includes(path) ? path : '')
 
   const pendingModuleToStep = {
     basic: 0,
@@ -478,21 +474,21 @@ export default function Builder({ resume, onUpdate, onBack }) {
   const renderBasic = () => (
     <div className="fields-grid">
       <Field
-        data-pending={hasPendingIn('basic') ? '' : undefined}
-        pendingLabel={pendingFlagIn('basic')}
+        pendingLabel={pendingFor('basic.name')}
         label="姓名"
         value={resume.basic.name}
         onChange={(v) => updateField('basic.name', v)}
       />
-      <Field label="性别" value={resume.basic.gender} onChange={(v) => updateField('basic.gender', v)} />
-      <Field label="生日" value={resume.basic.birthday} onChange={(v) => updateField('basic.birthday', v)} />
-      <Field label="目标职位" value={resume.basic.headline} onChange={(v) => updateField('basic.headline', v)} />
-      <Field label="手机" value={resume.basic.phone} onChange={(v) => updateField('basic.phone', v)} />
-      <Field label="邮箱" value={resume.basic.email} onChange={(v) => updateField('basic.email', v)} />
-      <Field label="城市" value={resume.basic.location} onChange={(v) => updateField('basic.location', v)} />
-      <Field label="工作年限" value={resume.basic.years} onChange={(v) => updateField('basic.years', v)} />
-      <Field label="个人主页" value={resume.basic.website} onChange={(v) => updateField('basic.website', v)} />
+      <Field pendingLabel={pendingFor('basic.gender')} label="性别" value={resume.basic.gender} onChange={(v) => updateField('basic.gender', v)} />
+      <Field pendingLabel={pendingFor('basic.birthday')} label="生日" value={resume.basic.birthday} onChange={(v) => updateField('basic.birthday', v)} />
+      <Field pendingLabel={pendingFor('basic.headline')} label="目标职位" value={resume.basic.headline} onChange={(v) => updateField('basic.headline', v)} />
+      <Field pendingLabel={pendingFor('basic.phone')} label="手机" value={resume.basic.phone} onChange={(v) => updateField('basic.phone', v)} />
+      <Field pendingLabel={pendingFor('basic.email')} label="邮箱" value={resume.basic.email} onChange={(v) => updateField('basic.email', v)} />
+      <Field pendingLabel={pendingFor('basic.location')} label="城市" value={resume.basic.location} onChange={(v) => updateField('basic.location', v)} />
+      <Field pendingLabel={pendingFor('basic.years')} label="工作年限" value={resume.basic.years} onChange={(v) => updateField('basic.years', v)} />
+      <Field pendingLabel={pendingFor('basic.website')} label="个人主页" value={resume.basic.website} onChange={(v) => updateField('basic.website', v)} />
       <Field
+        pendingLabel={pendingFor('basic.summary')}
         label="个人概述"
         textarea
         rows={4}
@@ -522,19 +518,18 @@ export default function Builder({ resume, onUpdate, onBack }) {
       <EntryCard key={item.id} index={idx + 1} onRemove={() => removeItem('education', idx)}>
         <div className="fields-grid">
           <Field
-            data-pending={hasPendingIn('education') ? '' : undefined}
-            pendingLabel={pendingFlagIn('education')}
+            pendingLabel={pendingFor(`education.${idx}.school`)}
             label="学校"
             value={item.school}
             onChange={(v) => updateNestedList('education', idx, { school: v })}
           />
-          <Field label="学历" value={item.degree} onChange={(v) => updateNestedList('education', idx, { degree: v })} />
-          <Field label="专业" value={item.major} onChange={(v) => updateNestedList('education', idx, { major: v })} />
-          <Field label="GPA" value={item.gpa} onChange={(v) => updateNestedList('education', idx, { gpa: v })} />
-          <Field label="开始时间" value={item.start} onChange={(v) => updateNestedList('education', idx, { start: v })} />
-          <Field label="结束时间" value={item.end} onChange={(v) => updateNestedList('education', idx, { end: v })} />
+          <Field pendingLabel={pendingFor(`education.${idx}.degree`)} label="学历" value={item.degree} onChange={(v) => updateNestedList('education', idx, { degree: v })} />
+          <Field pendingLabel={pendingFor(`education.${idx}.major`)} label="专业" value={item.major} onChange={(v) => updateNestedList('education', idx, { major: v })} />
+          <Field pendingLabel={pendingFor(`education.${idx}.gpa`)} label="GPA" value={item.gpa} onChange={(v) => updateNestedList('education', idx, { gpa: v })} />
+          <Field pendingLabel={pendingFor(`education.${idx}.start`)} label="开始时间" value={item.start} onChange={(v) => updateNestedList('education', idx, { start: v })} />
+          <Field pendingLabel={pendingFor(`education.${idx}.end`)} label="结束时间" value={item.end} onChange={(v) => updateNestedList('education', idx, { end: v })} />
           <div className="field-wide">
-            <Field label="补充说明" textarea rows={2} value={item.note} onChange={(v) => updateNestedList('education', idx, { note: v })} />
+            <Field pendingLabel={pendingFor(`education.${idx}.note`)} label="补充说明" textarea rows={2} value={item.note} onChange={(v) => updateNestedList('education', idx, { note: v })} />
           </div>
         </div>
       </EntryCard>
@@ -545,32 +540,34 @@ export default function Builder({ resume, onUpdate, onBack }) {
       <EntryCard key={item.id} index={idx + 1} onRemove={() => removeItem(kind, idx)}>
         <div className="fields-grid">
           <Field
-            data-pending={hasPendingIn(kind) ? '' : undefined}
-            pendingLabel={pendingFlagIn(kind)}
+            pendingLabel={pendingFor(`${kind}.${idx}.${kind === 'experience' ? 'company' : 'name'}`)}
             label={kind === 'experience' ? '公司' : '项目名称'}
             value={kind === 'experience' ? item.company : item.name}
             onChange={(v) => updateNestedList(kind, idx, { [kind === 'experience' ? 'company' : 'name']: v })}
           />
           <Field
+            pendingLabel={pendingFor(`${kind}.${idx}.role`)}
             label={kind === 'experience' ? '职位' : '担任角色'}
             value={item.role}
             onChange={(v) => updateNestedList(kind, idx, { role: v })}
           />
-          <Field label="地点" value={item.location} onChange={(v) => updateNestedList(kind, idx, { location: v })} />
-          <Field label="开始时间" value={item.start} onChange={(v) => updateNestedList(kind, idx, { start: v })} />
-          <Field label="结束时间" value={item.end} onChange={(v) => updateNestedList(kind, idx, { end: v })} />
+          <Field pendingLabel={pendingFor(`${kind}.${idx}.location`)} label="地点" value={item.location} onChange={(v) => updateNestedList(kind, idx, { location: v })} />
+          <Field pendingLabel={pendingFor(`${kind}.${idx}.start`)} label="开始时间" value={item.start} onChange={(v) => updateNestedList(kind, idx, { start: v })} />
+          <Field pendingLabel={pendingFor(`${kind}.${idx}.end`)} label="结束时间" value={item.end} onChange={(v) => updateNestedList(kind, idx, { end: v })} />
           {kind === 'experience' && (
             <Field
+              pendingLabel={pendingFor(`${kind}.${idx}.salary`)}
               label="月薪"
               value={item.salary || ''}
               onChange={(v) => updateNestedList(kind, idx, { salary: v })}
             />
           )}
           {kind === 'projects' && (
-            <Field label="项目链接" value={item.link} onChange={(v) => updateNestedList(kind, idx, { link: v })} />
+            <Field pendingLabel={pendingFor(`${kind}.${idx}.link`)} label="项目链接" value={item.link} onChange={(v) => updateNestedList(kind, idx, { link: v })} />
           )}
           <div className="field-wide">
             <Field
+              pendingLabel={pendingFor(`${kind}.${idx}.bullets`)}
               label="成果描述"
               textarea
               rows={4}
@@ -606,14 +603,16 @@ export default function Builder({ resume, onUpdate, onBack }) {
         {resume.skills.map((skill, idx) => (
           <div className="skill-editor-row" key={skill.id}>
             <Field
-              data-pending={hasPendingIn('skills', 'certificates') ? '' : undefined}
-              pendingLabel={pendingFlagIn('skills', 'certificates')}
+              pendingLabel={pendingFor(`skills.${idx}.name`)}
               label="技能名称"
               value={skill.name}
               onChange={(v) => updateNestedList('skills', idx, { name: v })}
             />
             <label className="field skill-level">
-              <span>熟练度 {skill.level}%</span>
+              <span>
+                熟练度 {skill.level}%
+                {pendingFor(`skills.${idx}.level`) && <em className="pending-chip">待确认</em>}
+              </span>
               <input
                 type="range"
                 min="0"
@@ -637,6 +636,7 @@ export default function Builder({ resume, onUpdate, onBack }) {
         {resume.certificates.map((cert, idx) => (
           <div className="cert-row" key={idx}>
             <Field
+              pendingLabel={pendingFor(`certificates.${idx}`)}
               label={`证书 ${idx + 1}`}
               value={cert}
               onChange={(v) => updateField(`certificates.${idx}`, v)}
@@ -657,8 +657,7 @@ export default function Builder({ resume, onUpdate, onBack }) {
   const renderEvaluation = () => (
     <div className="fields-grid">
       <Field
-        data-pending={hasPendingIn('evaluation', 'target') ? '' : undefined}
-        pendingLabel={pendingFlagIn('evaluation', 'target')}
+        pendingLabel={pendingFor('evaluation')}
         label="自我评价"
         textarea
         rows={5}
@@ -669,13 +668,14 @@ export default function Builder({ resume, onUpdate, onBack }) {
         <Sparkles size={14} />
         AI 优化
       </button>
-      <Field label="目标岗位" value={resume.target.role} onChange={(v) => updateField('target.role', v)} />
-      <Field label="目标行业" value={resume.target.industry} onChange={(v) => updateField('target.industry', v)} />
-      <Field label="意向城市" value={resume.target.city} onChange={(v) => updateField('target.city', v)} />
-      <Field label="期望月薪" value={resume.target.salary} onChange={(v) => updateField('target.salary', v)} />
-      <Field label="求职类型" value={resume.target.jobType} onChange={(v) => updateField('target.jobType', v)} />
+      <Field pendingLabel={pendingFor('target.role')} label="目标岗位" value={resume.target.role} onChange={(v) => updateField('target.role', v)} />
+      <Field pendingLabel={pendingFor('target.industry')} label="目标行业" value={resume.target.industry} onChange={(v) => updateField('target.industry', v)} />
+      <Field pendingLabel={pendingFor('target.city')} label="意向城市" value={resume.target.city} onChange={(v) => updateField('target.city', v)} />
+      <Field pendingLabel={pendingFor('target.salary')} label="期望月薪" value={resume.target.salary} onChange={(v) => updateField('target.salary', v)} />
+      <Field pendingLabel={pendingFor('target.jobType')} label="求职类型" value={resume.target.jobType} onChange={(v) => updateField('target.jobType', v)} />
       <div className="field-wide">
         <Field
+          pendingLabel={pendingFor('target.jd')}
           label="岗位 JD"
           textarea
           rows={5}
@@ -685,6 +685,7 @@ export default function Builder({ resume, onUpdate, onBack }) {
       </div>
       <div className="field-wide">
         <Field
+          pendingLabel={pendingFor('target.notes')}
           label="客户备注"
           textarea
           rows={3}

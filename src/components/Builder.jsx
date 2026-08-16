@@ -84,10 +84,13 @@ function estimateMatchScore(resume, summary, evaluation, experience, projects) {
   return Math.min(96, Math.max(62, Math.round(58 + filled * 1.2 + quantified * 0.9 + keywordLines)))
 }
 
-function Field({ label, value, onChange, placeholder = '', type = 'text', textarea = false, rows = 3, ...rest }) {
+function Field({ label, value, onChange, placeholder = '', type = 'text', textarea = false, rows = 3, pendingLabel = '', ...rest }) {
   return (
     <label className="field" {...rest}>
-      <span>{label}</span>
+      <span>
+        {label}
+        {pendingLabel && <em className="pending-chip">{pendingLabel}</em>}
+      </span>
       {textarea ? (
         <textarea value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} rows={rows} />
       ) : (
@@ -159,6 +162,9 @@ export default function Builder({ resume, onUpdate, onBack }) {
 
   const hasPendingIn = (...modules) =>
     resume.pendingFlags.some((flag) => modules.includes(flag.split('.')[0]))
+
+  const pendingFlagIn = (...modules) =>
+    resume.pendingFlags.find((flag) => modules.includes(flag.split('.')[0])) || ''
 
   const pendingModuleToStep = {
     basic: 0,
@@ -336,9 +342,7 @@ export default function Builder({ resume, onUpdate, onBack }) {
   const replaceAi = (key, value) => {
     if (ai.mode === 'section') {
       const isBulletsPath = key.endsWith('.bullets') || key.includes('.bullets.')
-      const nextValue = isBulletsPath
-        ? String(value).split('\n').map((line) => line.trim()).filter(Boolean)
-        : value
+      const nextValue = isBulletsPath ? splitBullets(value) : value
       updateField(key, nextValue)
       setAi(null)
       return
@@ -358,12 +362,19 @@ export default function Builder({ resume, onUpdate, onBack }) {
         if (next.projects[idx]) next.projects[idx].bullets = item.bullets
       })
     }
-    next.pendingFlags = (next.pendingFlags || []).filter((flag) => {
-      if (flag === 'basic.summary' || flag === 'evaluation') return false
-      if (flag.startsWith('experience.') && flag.includes('.bullets')) return false
-      if (flag.startsWith('projects.') && flag.includes('.bullets')) return false
-      return true
-    })
+    if (key === 'summary') {
+      next.pendingFlags = (next.pendingFlags || []).filter((flag) => flag !== 'basic.summary')
+    } else if (key === 'evaluation') {
+      next.pendingFlags = (next.pendingFlags || []).filter((flag) => flag !== 'evaluation')
+    } else if (key === 'experience') {
+      next.pendingFlags = (next.pendingFlags || []).filter(
+        (flag) => !(flag.startsWith('experience.') && flag.includes('.bullets'))
+      )
+    } else if (key === 'projects') {
+      next.pendingFlags = (next.pendingFlags || []).filter(
+        (flag) => !(flag.startsWith('projects.') && flag.includes('.bullets'))
+      )
+    }
     commit(next)
   }
 
@@ -468,6 +479,7 @@ export default function Builder({ resume, onUpdate, onBack }) {
     <div className="fields-grid">
       <Field
         data-pending={hasPendingIn('basic') ? '' : undefined}
+        pendingLabel={pendingFlagIn('basic')}
         label="姓名"
         value={resume.basic.name}
         onChange={(v) => updateField('basic.name', v)}
@@ -511,6 +523,7 @@ export default function Builder({ resume, onUpdate, onBack }) {
         <div className="fields-grid">
           <Field
             data-pending={hasPendingIn('education') ? '' : undefined}
+            pendingLabel={pendingFlagIn('education')}
             label="学校"
             value={item.school}
             onChange={(v) => updateNestedList('education', idx, { school: v })}
@@ -533,6 +546,7 @@ export default function Builder({ resume, onUpdate, onBack }) {
         <div className="fields-grid">
           <Field
             data-pending={hasPendingIn(kind) ? '' : undefined}
+            pendingLabel={pendingFlagIn(kind)}
             label={kind === 'experience' ? '公司' : '项目名称'}
             value={kind === 'experience' ? item.company : item.name}
             onChange={(v) => updateNestedList(kind, idx, { [kind === 'experience' ? 'company' : 'name']: v })}
@@ -593,6 +607,7 @@ export default function Builder({ resume, onUpdate, onBack }) {
           <div className="skill-editor-row" key={skill.id}>
             <Field
               data-pending={hasPendingIn('skills', 'certificates') ? '' : undefined}
+              pendingLabel={pendingFlagIn('skills', 'certificates')}
               label="技能名称"
               value={skill.name}
               onChange={(v) => updateNestedList('skills', idx, { name: v })}
@@ -643,6 +658,7 @@ export default function Builder({ resume, onUpdate, onBack }) {
     <div className="fields-grid">
       <Field
         data-pending={hasPendingIn('evaluation', 'target') ? '' : undefined}
+        pendingLabel={pendingFlagIn('evaluation', 'target')}
         label="自我评价"
         textarea
         rows={5}

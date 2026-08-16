@@ -30,6 +30,7 @@ export default function AiPanel({
             <div>
               <strong>{ai.mode === 'all' ? '全文优化结果' : 'AI 优化'}</strong>
               <span>{ai.mode === 'all' ? '逐段对比后一键替换' : ai.title}</span>
+              {ai.fallback && <span className="ai-fallback-chip">AI 请求失败，已使用本地演示结果</span>}
             </div>
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="关闭">

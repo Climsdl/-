@@ -10,6 +10,7 @@ import {
   FileText,
   Folder,
   GraduationCap,
+  ImagePlus,
   LayoutTemplate,
   PenLine,
   Plus,
@@ -23,6 +24,7 @@ import {
 } from 'lucide-react'
 import { templates } from '../data/templates.js'
 import { optimizeAll, optimizeSection } from '../lib/aiEngine.js'
+import { optimizeWithAI } from '../lib/deepseek.js'
 import { exportPdf, exportWord } from '../lib/exporters.js'
 import AiPanel from './AiPanel.jsx'
 import ResumeDocument from './ResumeDocument.jsx'
@@ -46,9 +48,33 @@ function setAtPath(obj, dottedPath, value) {
   return obj
 }
 
-function Field({ label, value, onChange, placeholder = '', type = 'text', textarea = false, rows = 3 }) {
+function splitBullets(text) {
+  return String(text || '')
+    .split('\n')
+    .map((line) => line.replace(/^[-*•]\s*/, '').trim())
+    .filter(Boolean)
+}
+
+function estimateMatchScore(resume, summary, evaluation, experience, projects) {
+  const fields = [
+    resume.basic.name,
+    resume.basic.headline,
+    summary,
+    ...experience.flatMap((item) => [item.company, item.role, ...item.bullets]),
+    ...projects.flatMap((item) => [item.name, ...item.bullets]),
+    evaluation
+  ]
+  const filled = fields.filter((value) => value && String(value).trim().length > 1).length
+  const quantified = fields.filter((value) => /\d/.test(String(value || ''))).length
+  const keywordLines = resume.target.jd
+    ? resume.target.jd.split(/[，。；,\n]/).filter(Boolean).length
+    : 0
+  return Math.min(96, Math.max(62, Math.round(58 + filled * 1.2 + quantified * 0.9 + keywordLines)))
+}
+
+function Field({ label, value, onChange, placeholder = '', type = 'text', textarea = false, rows = 3, ...rest }) {
   return (
-    <label className="field">
+    <label className="field" {...rest}>
       <span>{label}</span>
       {textarea ? (
         <textarea value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} rows={rows} />
@@ -81,6 +107,7 @@ export default function Builder({ resume, onUpdate, onBack }) {
   const [ai, setAi] = useState(null)
   const [exporting, setExporting] = useState('')
   const [saving, setSaving] = useState(false)
+  const [photoError, setPhotoError] = useState('')
   const exportNodeRef = useRef(null)
 
   const commit = (nextResume) => {
@@ -94,6 +121,30 @@ export default function Builder({ resume, onUpdate, onBack }) {
     setAtPath(next, path, value)
     commit(next)
   }
+
+  const handlePhotoUpload = (event) => {
+    const selected = event.target.files?.[0]
+    event.target.value = ''
+    if (!selected) return
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(selected.type)) {
+      setPhotoError('请选择 JPG、PNG 或 WebP 格式的一寸照片')
+      return
+    }
+    if (selected.size > 2 * 1024 * 1024) {
+      setPhotoError('一寸照片不能超过 2MB')
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () => {
+      updateField('basic.photoDataUrl', reader.result)
+      setPhotoError('')
+    }
+    reader.onerror = () => setPhotoError('照片读取失败，请重试')
+    reader.readAsDataURL(selected)
+  }
+
+  const hasPendingIn = (...modules) =>
+    resume.pendingFlags.some((flag) => modules.includes(flag.split('.')[0]))
 
   const completion = useMemo(() => {
     const checks = [
@@ -117,6 +168,7 @@ export default function Builder({ resume, onUpdate, onBack }) {
   const wait = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms))
 
   const runSectionAi = async (kind, path, text, title) => {
+    let fallbackUsed = false
     setAi({
       mode: 'section',
       busy: true,
@@ -130,12 +182,19 @@ export default function Builder({ resume, onUpdate, onBack }) {
     await wait(500)
     setAi((cur) => ({ ...cur, progress: 1 }))
     await wait(700)
-    const optimized = optimizeSection({ kind, text, resume })
+    let optimized
+    try {
+      optimized = await optimizeWithAI({ kind, text, resume })
+    } catch {
+      optimized = optimizeSection({ kind, text, resume })
+      fallbackUsed = true
+    }
     setAi((cur) => ({
       ...cur,
       busy: false,
       progress: 4,
       optimized,
+      fallback: fallbackUsed,
       onChangeOptimized: (value) => setAi((latest) => ({ ...latest, optimized: value }))
     }))
   }
@@ -153,7 +212,44 @@ export default function Builder({ resume, onUpdate, onBack }) {
     await wait(650)
     setAi((cur) => ({ ...cur, progress: 2 }))
     await wait(650)
-    const report = optimizeAll(resume)
+    let fallbackUsed = false
+    let report
+    try {
+      const summary = await optimizeWithAI({ kind: 'summary', text: resume.basic.summary, resume })
+      const evaluation = await optimizeWithAI({ kind: 'evaluation', text: resume.evaluation, resume })
+      const optimizedExperience = []
+      for (const item of resume.experience) {
+        const optimized = await optimizeWithAI({
+          kind: 'experience',
+          text: item.bullets.join('\n'),
+          resume
+        })
+        optimizedExperience.push({ ...item, bullets: splitBullets(optimized) })
+        setAi((cur) => ({ ...cur, progress: 2 }))
+      }
+      const optimizedProjects = []
+      for (const item of resume.projects) {
+        const optimized = await optimizeWithAI({
+          kind: 'project',
+          text: item.bullets.join('\n'),
+          resume
+        })
+        optimizedProjects.push({ ...item, bullets: splitBullets(optimized) })
+        setAi((cur) => ({ ...cur, progress: 3 }))
+      }
+      report = {
+        summary,
+        evaluation,
+        experience: optimizedExperience,
+        projects: optimizedProjects,
+        score: estimateMatchScore(resume, summary, evaluation, optimizedExperience, optimizedProjects),
+        highlights: ['经历已按 STAR 结构重组', '关键成果已补充量化表达'],
+        suggestions: ['请核对 AI 补写的量化数据与硬性事实']
+      }
+    } catch {
+      report = optimizeAll(resume)
+      fallbackUsed = true
+    }
     const sections = [
       {
         key: 'summary',
@@ -180,7 +276,8 @@ export default function Builder({ resume, onUpdate, onBack }) {
       ...cur,
       progress: 4,
       busy: false,
-      report: { ...report, sections }
+      report: { ...report, sections },
+      fallback: fallbackUsed
     }))
   }
 
@@ -254,7 +351,7 @@ export default function Builder({ resume, onUpdate, onBack }) {
       next.education.push({ id: newId, school: '', degree: '', major: '', start: '', end: '', gpa: '', note: '' })
     }
     if (kind === 'experience') {
-      next.experience.push({ id: newId, company: '', role: '', location: '', start: '', end: '', bullets: [''] })
+      next.experience.push({ id: newId, company: '', role: '', location: '', start: '', end: '', salary: '', bullets: [''] })
     }
     if (kind === 'projects') {
       next.projects.push({ id: newId, name: '', role: '', start: '', end: '', link: '', bullets: [''] })
@@ -280,7 +377,14 @@ export default function Builder({ resume, onUpdate, onBack }) {
 
   const renderBasic = () => (
     <div className="fields-grid">
-      <Field label="姓名" value={resume.basic.name} onChange={(v) => updateField('basic.name', v)} />
+      <Field
+        data-pending={hasPendingIn('basic') ? '' : undefined}
+        label="姓名"
+        value={resume.basic.name}
+        onChange={(v) => updateField('basic.name', v)}
+      />
+      <Field label="性别" value={resume.basic.gender} onChange={(v) => updateField('basic.gender', v)} />
+      <Field label="生日" value={resume.basic.birthday} onChange={(v) => updateField('basic.birthday', v)} />
       <Field label="目标职位" value={resume.basic.headline} onChange={(v) => updateField('basic.headline', v)} />
       <Field label="手机" value={resume.basic.phone} onChange={(v) => updateField('basic.phone', v)} />
       <Field label="邮箱" value={resume.basic.email} onChange={(v) => updateField('basic.email', v)} />
@@ -298,6 +402,17 @@ export default function Builder({ resume, onUpdate, onBack }) {
         <Sparkles size={14} />
         AI 优化
       </button>
+      <div className="field-wide photo-field">
+        {resume.basic.photoDataUrl && (
+          <img className="photo-preview" src={resume.basic.photoDataUrl} alt="一寸照片预览" />
+        )}
+        <label className="photo-upload">
+          <ImagePlus size={16} />
+          <span>{resume.basic.photoDataUrl ? '更换一寸照片' : '上传一寸照片'}</span>
+          <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handlePhotoUpload} />
+        </label>
+        {photoError && <p className="import-error" role="alert">{photoError}</p>}
+      </div>
     </div>
   )
 
@@ -305,7 +420,12 @@ export default function Builder({ resume, onUpdate, onBack }) {
     resume.education.map((item, idx) => (
       <EntryCard key={item.id} index={idx + 1} onRemove={() => removeItem('education', idx)}>
         <div className="fields-grid">
-          <Field label="学校" value={item.school} onChange={(v) => updateNestedList('education', idx, { school: v })} />
+          <Field
+            data-pending={hasPendingIn('education') ? '' : undefined}
+            label="学校"
+            value={item.school}
+            onChange={(v) => updateNestedList('education', idx, { school: v })}
+          />
           <Field label="学历" value={item.degree} onChange={(v) => updateNestedList('education', idx, { degree: v })} />
           <Field label="专业" value={item.major} onChange={(v) => updateNestedList('education', idx, { major: v })} />
           <Field label="GPA" value={item.gpa} onChange={(v) => updateNestedList('education', idx, { gpa: v })} />
@@ -323,6 +443,7 @@ export default function Builder({ resume, onUpdate, onBack }) {
       <EntryCard key={item.id} index={idx + 1} onRemove={() => removeItem(kind, idx)}>
         <div className="fields-grid">
           <Field
+            data-pending={hasPendingIn(kind) ? '' : undefined}
             label={kind === 'experience' ? '公司' : '项目名称'}
             value={kind === 'experience' ? item.company : item.name}
             onChange={(v) => updateNestedList(kind, idx, { [kind === 'experience' ? 'company' : 'name']: v })}
@@ -335,6 +456,13 @@ export default function Builder({ resume, onUpdate, onBack }) {
           <Field label="地点" value={item.location} onChange={(v) => updateNestedList(kind, idx, { location: v })} />
           <Field label="开始时间" value={item.start} onChange={(v) => updateNestedList(kind, idx, { start: v })} />
           <Field label="结束时间" value={item.end} onChange={(v) => updateNestedList(kind, idx, { end: v })} />
+          {kind === 'experience' && (
+            <Field
+              label="月薪"
+              value={item.salary || ''}
+              onChange={(v) => updateNestedList(kind, idx, { salary: v })}
+            />
+          )}
           {kind === 'projects' && (
             <Field label="项目链接" value={item.link} onChange={(v) => updateNestedList(kind, idx, { link: v })} />
           )}
@@ -375,6 +503,7 @@ export default function Builder({ resume, onUpdate, onBack }) {
         {resume.skills.map((skill, idx) => (
           <div className="skill-editor-row" key={skill.id}>
             <Field
+              data-pending={hasPendingIn('skills', 'certificates') ? '' : undefined}
               label="技能名称"
               value={skill.name}
               onChange={(v) => updateNestedList('skills', idx, { name: v })}
@@ -424,6 +553,7 @@ export default function Builder({ resume, onUpdate, onBack }) {
   const renderEvaluation = () => (
     <div className="fields-grid">
       <Field
+        data-pending={hasPendingIn('evaluation', 'target') ? '' : undefined}
         label="自我评价"
         textarea
         rows={5}
@@ -436,6 +566,9 @@ export default function Builder({ resume, onUpdate, onBack }) {
       </button>
       <Field label="目标岗位" value={resume.target.role} onChange={(v) => updateField('target.role', v)} />
       <Field label="目标行业" value={resume.target.industry} onChange={(v) => updateField('target.industry', v)} />
+      <Field label="意向城市" value={resume.target.city} onChange={(v) => updateField('target.city', v)} />
+      <Field label="期望月薪" value={resume.target.salary} onChange={(v) => updateField('target.salary', v)} />
+      <Field label="求职类型" value={resume.target.jobType} onChange={(v) => updateField('target.jobType', v)} />
       <div className="field-wide">
         <Field
           label="岗位 JD"
@@ -443,6 +576,15 @@ export default function Builder({ resume, onUpdate, onBack }) {
           rows={5}
           value={resume.target.jd}
           onChange={(v) => updateField('target.jd', v)}
+        />
+      </div>
+      <div className="field-wide">
+        <Field
+          label="客户备注"
+          textarea
+          rows={3}
+          value={resume.target.notes}
+          onChange={(v) => updateField('target.notes', v)}
         />
       </div>
     </div>
@@ -522,7 +664,15 @@ export default function Builder({ resume, onUpdate, onBack }) {
               <span style={{ width: `${completion}%` }} />
             </div>
           </div>
-          <div className="step-panel">
+          {resume.pendingFlags.length > 0 && (
+            <button
+              className="pending-banner"
+              onClick={() => document.querySelector('[data-pending]')?.scrollIntoView({ behavior: 'smooth' })}
+            >
+              {resume.pendingFlags.length} 项内容待确认
+            </button>
+          )}
+          <div className="step-panel" data-pending={resume.pendingFlags.length > 0 ? '' : undefined}>
             <div className="step-panel-head">
               <h2>{steps[activeStep].label}</h2>
               <button className="add-btn" onClick={() => {

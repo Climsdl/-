@@ -411,6 +411,8 @@ export default function Builder({ resume, onUpdate, onBack }) {
     setExporting('pdf')
     try {
       await exportPdf(exportNodeRef.current, resume.title)
+    } catch {
+      window.alert('PDF 导出失败，请重试')
     } finally {
       setExporting('')
     }

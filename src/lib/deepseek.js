@@ -120,7 +120,7 @@ function normalizeParsed(raw) {
     ? safe.skills.map((item) => ({
         id: uid(),
         name: item?.name || '',
-        level: Number(item?.level) || 0
+        level: item?.level == null ? 80 : Math.max(0, Math.min(100, Number(item.level) || 0))
       }))
     : []
   const certificates = Array.isArray(safe.certificates)

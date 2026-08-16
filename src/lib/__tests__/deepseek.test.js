@@ -1,9 +1,14 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { optimizeWithAI, parseResumeWithAI } from '../deepseek.js'
 
 describe('deepseek', () => {
   beforeEach(() => {
+    vi.stubEnv('VITE_DEEPSEEK_API_KEY', 'test-key')
     vi.stubGlobal('fetch', vi.fn())
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
   })
 
   it('calls the local proxy and returns parsed fields', async () => {
@@ -33,6 +38,16 @@ describe('deepseek', () => {
     expect(result.pendingFlags).toContain('basic.summary')
     expect(result.id).toBeTruthy()
     expect(fetch).toHaveBeenCalledWith('/api/deepseek/chat/completions', expect.any(Object))
+    const request = fetch.mock.calls[0][1]
+    expect(request.headers.Authorization).toBe('Bearer test-key')
+    const body = JSON.parse(request.body)
+    expect(body.model).toBe('deepseek-chat')
+    expect(body.temperature).toBe(0.2)
+  })
+
+  it('throws a clear error when the api key is missing', async () => {
+    vi.stubEnv('VITE_DEEPSEEK_API_KEY', '')
+    await expect(parseResumeWithAI('资料')).rejects.toThrow(/\.env\.local/)
   })
 
   it('normalizes incomplete AI output', async () => {
@@ -67,6 +82,17 @@ describe('deepseek', () => {
       })
     })
     await expect(parseResumeWithAI('资料')).rejects.toThrow(/无法解析/)
+  })
+
+  it('parses JSON inside code fences', async () => {
+    fetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        choices: [{ message: { content: '```json\n{"basic":{"name":"王五"}}\n```' } }]
+      })
+    })
+    const result = await parseResumeWithAI('资料')
+    expect(result.basic.name).toBe('王五')
   })
 
   it('optimizes a section with the section kind in the prompt', async () => {

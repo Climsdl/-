@@ -55,6 +55,18 @@ function splitBullets(text) {
     .filter(Boolean)
 }
 
+function clearPendingForPath(resume, path) {
+  if (!resume.pendingFlags) return
+  if (path.includes('.bullets')) {
+    const prefix = path.split('.').slice(0, -1).join('.')
+    resume.pendingFlags = resume.pendingFlags.filter(
+      (flag) => flag !== path && !flag.startsWith(`${prefix}.bullets`)
+    )
+  } else {
+    resume.pendingFlags = resume.pendingFlags.filter((flag) => flag !== path)
+  }
+}
+
 function estimateMatchScore(resume, summary, evaluation, experience, projects) {
   const fields = [
     resume.basic.name,
@@ -105,6 +117,7 @@ export default function Builder({ resume, onUpdate, onBack }) {
   const [inlineEdit, setInlineEdit] = useState(false)
   const [templateMenu, setTemplateMenu] = useState(false)
   const [ai, setAi] = useState(null)
+  const aiRunIdRef = useRef(0)
   const [exporting, setExporting] = useState('')
   const [saving, setSaving] = useState(false)
   const [photoError, setPhotoError] = useState('')
@@ -119,6 +132,7 @@ export default function Builder({ resume, onUpdate, onBack }) {
   const updateField = (path, value) => {
     const next = structuredClone(resume)
     setAtPath(next, path, value)
+    clearPendingForPath(next, path)
     commit(next)
   }
 
@@ -146,6 +160,28 @@ export default function Builder({ resume, onUpdate, onBack }) {
   const hasPendingIn = (...modules) =>
     resume.pendingFlags.some((flag) => modules.includes(flag.split('.')[0]))
 
+  const pendingModuleToStep = {
+    basic: 0,
+    education: 1,
+    experience: 2,
+    projects: 3,
+    skills: 4,
+    certificates: 4,
+    evaluation: 5,
+    target: 5
+  }
+  const firstPendingFlag = resume.pendingFlags[0] || ''
+  const pendingStepIndex = firstPendingFlag
+    ? pendingModuleToStep[firstPendingFlag.split('.')[0]] ?? 0
+    : -1
+  const handlePendingClick = () => {
+    if (pendingStepIndex >= 0) setActiveStep(pendingStepIndex)
+    window.setTimeout(
+      () => document.querySelector('[data-pending]')?.scrollIntoView({ behavior: 'smooth' }),
+      60
+    )
+  }
+
   const completion = useMemo(() => {
     const checks = [
       resume.basic.name,
@@ -168,8 +204,12 @@ export default function Builder({ resume, onUpdate, onBack }) {
   const wait = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms))
 
   const runSectionAi = async (kind, path, text, title) => {
+    const runId = Date.now()
+    aiRunIdRef.current = runId
+    const applyAi = (patch) =>
+      setAi((cur) => (cur && aiRunIdRef.current === runId ? { ...cur, ...patch } : cur))
     let fallbackUsed = false
-    setAi({
+    applyAi({
       mode: 'section',
       busy: true,
       title,
@@ -180,8 +220,10 @@ export default function Builder({ resume, onUpdate, onBack }) {
       progress: 0
     })
     await wait(500)
-    setAi((cur) => ({ ...cur, progress: 1 }))
+    if (aiRunIdRef.current !== runId) return
+    applyAi({ progress: 1 })
     await wait(700)
+    if (aiRunIdRef.current !== runId) return
     let optimized
     try {
       optimized = await optimizeWithAI({ kind, text, resume })
@@ -189,18 +231,21 @@ export default function Builder({ resume, onUpdate, onBack }) {
       optimized = optimizeSection({ kind, text, resume })
       fallbackUsed = true
     }
-    setAi((cur) => ({
-      ...cur,
+    applyAi({
       busy: false,
       progress: 4,
       optimized,
       fallback: fallbackUsed,
-      onChangeOptimized: (value) => setAi((latest) => ({ ...latest, optimized: value }))
-    }))
+      onChangeOptimized: (value) => applyAi({ optimized: value })
+    })
   }
 
   const runAllAi = async () => {
-    setAi({
+    const runId = Date.now()
+    aiRunIdRef.current = runId
+    const applyAi = (patch) =>
+      setAi((cur) => (cur && aiRunIdRef.current === runId ? { ...cur, ...patch } : cur))
+    applyAi({
       mode: 'all',
       busy: true,
       steps: ['分析结构', '重写经历', '量化成果', '生成报告'],
@@ -208,35 +253,43 @@ export default function Builder({ resume, onUpdate, onBack }) {
       report: null
     })
     await wait(650)
-    setAi((cur) => ({ ...cur, progress: 1 }))
+    if (aiRunIdRef.current !== runId) return
+    applyAi({ progress: 1 })
     await wait(650)
-    setAi((cur) => ({ ...cur, progress: 2 }))
+    if (aiRunIdRef.current !== runId) return
+    applyAi({ progress: 2 })
     await wait(650)
+    if (aiRunIdRef.current !== runId) return
     let fallbackUsed = false
     let report
     try {
+      if (aiRunIdRef.current !== runId) return
       const summary = await optimizeWithAI({ kind: 'summary', text: resume.basic.summary, resume })
+      if (aiRunIdRef.current !== runId) return
       const evaluation = await optimizeWithAI({ kind: 'evaluation', text: resume.evaluation, resume })
       const optimizedExperience = []
       for (const item of resume.experience) {
+        if (aiRunIdRef.current !== runId) return
         const optimized = await optimizeWithAI({
           kind: 'experience',
           text: item.bullets.join('\n'),
           resume
         })
         optimizedExperience.push({ ...item, bullets: splitBullets(optimized) })
-        setAi((cur) => ({ ...cur, progress: 2 }))
+        applyAi({ progress: 2 })
       }
       const optimizedProjects = []
       for (const item of resume.projects) {
+        if (aiRunIdRef.current !== runId) return
         const optimized = await optimizeWithAI({
           kind: 'project',
           text: item.bullets.join('\n'),
           resume
         })
         optimizedProjects.push({ ...item, bullets: splitBullets(optimized) })
-        setAi((cur) => ({ ...cur, progress: 3 }))
+        applyAi({ progress: 3 })
       }
+      if (aiRunIdRef.current !== runId) return
       report = {
         summary,
         evaluation,
@@ -272,18 +325,21 @@ export default function Builder({ resume, onUpdate, onBack }) {
         detail: report.evaluation || '优化后的自我评价'
       }
     ]
-    setAi((cur) => ({
-      ...cur,
+    applyAi({
       progress: 4,
       busy: false,
       report: { ...report, sections },
       fallback: fallbackUsed
-    }))
+    })
   }
 
   const replaceAi = (key, value) => {
     if (ai.mode === 'section') {
-      updateField(key, value)
+      const isBulletsPath = key.endsWith('.bullets') || key.includes('.bullets.')
+      const nextValue = isBulletsPath
+        ? String(value).split('\n').map((line) => line.trim()).filter(Boolean)
+        : value
+      updateField(key, nextValue)
       setAi(null)
       return
     }
@@ -341,6 +397,16 @@ export default function Builder({ resume, onUpdate, onBack }) {
   const updateNestedList = (kind, idx, patch) => {
     const next = structuredClone(resume)
     Object.assign(next[kind][idx], patch)
+    const key = Object.keys(patch)[0]
+    if (key === 'bullets') {
+      next.pendingFlags = (next.pendingFlags || []).filter(
+        (flag) => !flag.startsWith(`${kind}.${idx}.bullets`)
+      )
+    } else if (key) {
+      next.pendingFlags = (next.pendingFlags || []).filter(
+        (flag) => flag !== `${kind}.${idx}.${key}`
+      )
+    }
     commit(next)
   }
 
@@ -368,6 +434,17 @@ export default function Builder({ resume, onUpdate, onBack }) {
   const removeItem = (kind, idx) => {
     const next = structuredClone(resume)
     next[kind].splice(idx, 1)
+    next.pendingFlags = (next.pendingFlags || [])
+      .map((flag) => {
+        if (!flag.startsWith(`${kind}.`)) return flag
+        const match = flag.match(new RegExp(`^${kind}\\.(\\d+)(.*)$`))
+        if (!match) return flag
+        const itemIndex = Number(match[1])
+        if (itemIndex === idx) return null
+        if (itemIndex > idx) return `${kind}.${itemIndex - 1}${match[2]}`
+        return flag
+      })
+      .filter(Boolean)
     if (next[kind].length === 0) {
       if (kind === 'skills') next.skills.push({ id: `r_${Date.now().toString(36)}`, name: '', level: 70 })
       else next[kind].push('')
@@ -667,12 +744,12 @@ export default function Builder({ resume, onUpdate, onBack }) {
           {resume.pendingFlags.length > 0 && (
             <button
               className="pending-banner"
-              onClick={() => document.querySelector('[data-pending]')?.scrollIntoView({ behavior: 'smooth' })}
+              onClick={handlePendingClick}
             >
               {resume.pendingFlags.length} 项内容待确认
             </button>
           )}
-          <div className="step-panel" data-pending={resume.pendingFlags.length > 0 ? '' : undefined}>
+          <div className="step-panel">
             <div className="step-panel-head">
               <h2>{steps[activeStep].label}</h2>
               <button className="add-btn" onClick={() => {
@@ -759,7 +836,10 @@ export default function Builder({ resume, onUpdate, onBack }) {
 
       <AiPanel
         ai={ai}
-        onClose={() => setAi(null)}
+        onClose={() => {
+          aiRunIdRef.current += 1
+          setAi(null)
+        }}
         onReplace={replaceAi}
         onReplaceAll={replaceAllAi}
       />

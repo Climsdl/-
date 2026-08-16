@@ -4,12 +4,12 @@ import Dashboard from './components/Dashboard.jsx'
 import ImportPage from './components/ImportPage.jsx'
 import ParseReview from './components/ParseReview.jsx'
 import { createResume } from './data/sample.js'
-import { deleteResume, listResumes, saveResume } from './lib/idb.js'
+import { deleteResume, saveResume } from './lib/idb.js'
+import { hydrateResumes } from './lib/migrate.js'
 import { uid } from './lib/resumeModel.js'
-import { clearStoredResumes, loadResumes } from './lib/storage.js'
 
 export default function App() {
-  const [resumes, setResumes] = useState(() => loadResumes())
+  const [resumes, setResumes] = useState([])
   const [activeId, setActiveId] = useState(null)
   const [view, setView] = useState('dashboard')
   const [parsed, setParsed] = useState(null)
@@ -20,27 +20,8 @@ export default function App() {
     let cancelled = false
     ;(async () => {
       try {
-        const idbRows = await listResumes()
-        if (cancelled) return
-        const localRows = loadResumes()
-        if (idbRows.length > 0) {
-          const idbIds = new Set(idbRows.map((row) => row.id))
-          const missing = localRows.filter((row) => !idbIds.has(row.id))
-          for (const row of missing) {
-            await saveResume(row)
-          }
-          clearStoredResumes()
-          const refreshed = await listResumes()
-          if (!cancelled) setResumes(refreshed)
-          return
-        }
-        if (localRows.length > 0) {
-          for (const row of localRows) {
-            await saveResume(row)
-          }
-          clearStoredResumes()
-          if (!cancelled) setResumes(localRows)
-        }
+        const rows = await hydrateResumes()
+        if (!cancelled) setResumes(rows)
       } catch {
         if (!cancelled) setStartupError('本地数据加载失败，请重试')
       } finally {

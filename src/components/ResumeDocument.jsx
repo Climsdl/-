@@ -25,6 +25,7 @@ export default function ResumeDocument({
     projects = [],
     skills = [],
     certificates = [],
+    languages = [],
     evaluation = '',
     target = {}
   } = resume
@@ -130,6 +131,34 @@ export default function ResumeDocument({
     </div>
   )
 
+  const renderWpsSkills = () => (
+    <div className="wps-skill-block">
+      <div className="wps-skill-column">
+        <strong>技能</strong>
+        <ul>
+          {skills.filter((skill) => skill.name).map((skill, idx) => (
+            <li key={skill.id}>
+              <span className="wps-skill-dot" />
+              {field(`skills.${idx}.name`, skill.name)}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="wps-skill-column">
+        <strong>语言</strong>
+        <ul>
+          {languages.filter(Boolean).map((lang, idx) => (
+            <li key={`${idx}`}>
+              <span className="wps-skill-dot" />
+              {field(`languages.${idx}`, lang)}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <span className="wps-skill-note">技能要求和岗位所匹配</span>
+    </div>
+  )
+
   const renderCertificates = () => (
     <div className="rv-cert-list">
       {certificates.map((cert, idx) => (
@@ -166,7 +195,10 @@ export default function ResumeDocument({
   )
 
   const renderWpsBlue = () => {
-    const showAside = skills.some((s) => s.name) || certificates.some((c) => c)
+    const showAside =
+      skills.some((s) => s.name) ||
+      languages.some((lang) => lang) ||
+      certificates.some((c) => c)
 
     return (
       <>
@@ -202,7 +234,9 @@ export default function ResumeDocument({
           </main>
           {showAside ? (
             <aside className="wps-blue-aside">
-              {skills.some((s) => s.name) ? <Section title="核心技能">{renderSkills()}</Section> : null}
+              {(skills.some((s) => s.name) || languages.some((lang) => lang)) ? (
+                <Section title="技能" className="rv-section-centered">{renderWpsSkills()}</Section>
+              ) : null}
               {certificates.some((c) => c) ? (
                 <Section title="证书荣誉">{renderCertificates()}</Section>
               ) : null}
@@ -229,7 +263,9 @@ export default function ResumeDocument({
             <div className="rv-summary">{field('evaluation', evaluation)}</div>
           </Section>
         ) : null}
-        {skills.some((s) => s.name) ? <Section title="相关技能">{renderSkills()}</Section> : null}
+        {(skills.some((s) => s.name) || languages.some((lang) => lang)) ? (
+          <Section title="技能" className="rv-section-centered">{renderWpsSkills()}</Section>
+        ) : null}
         {education.some((e) => e.school || e.major) ? (
           <Section title="教育经历">{renderEducation()}</Section>
         ) : null}
@@ -285,6 +321,9 @@ export default function ResumeDocument({
         </div>
         {education.some((e) => e.school || e.major) ? (
           <Section title="教育经历">{renderEducation()}</Section>
+        ) : null}
+        {(skills.some((s) => s.name) || languages.some((lang) => lang)) ? (
+          <Section title="技能" className="rv-section-centered">{renderWpsSkills()}</Section>
         ) : null}
         {projects.some((p) => p.name || p.link || p.bullets.join('')) ? (
           <Section title="项目经历">{renderEntries(projects, 'projects', 'bullets', true)}</Section>

@@ -126,6 +126,9 @@ function normalizeParsed(raw) {
   const certificates = Array.isArray(safe.certificates)
     ? safe.certificates.map((item) => String(item || ''))
     : []
+  const languages = Array.isArray(safe.languages)
+    ? safe.languages.map((item) => String(item || ''))
+    : []
 
   return {
     id: uid(),
@@ -138,6 +141,7 @@ function normalizeParsed(raw) {
     projects: projects.length ? projects : [],
     skills: skills.length ? skills : [],
     certificates,
+    languages,
     evaluation: safe.evaluation || '',
     target: {
       role: safe.target?.role || '',
@@ -146,6 +150,7 @@ function normalizeParsed(raw) {
       salary: safe.target?.salary || '',
       jobType: safe.target?.jobType || '全职',
       jd: safe.target?.jd || '',
+      jdImageDataUrl: safe.target?.jdImageDataUrl || '',
       notes: safe.target?.notes || ''
     },
     pendingFlags: Array.isArray(safe.pendingFlags) ? safe.pendingFlags : []

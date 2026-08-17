@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ArrowLeft, Plus, Save, Trash2 } from 'lucide-react'
+import { analyzeJdImage } from '../lib/vision.js'
 import { createBlankResume, setAtPath, uid } from '../lib/resumeModel.js'
 import { saveResume } from '../lib/idb.js'
 
@@ -32,6 +33,8 @@ export default function ParseReview({ parsed, onSave, onBack }) {
   const [draft, setDraft] = useState(() => structuredClone(parsed))
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
+  const [jdBusy, setJdBusy] = useState(false)
+  const [jdError, setJdError] = useState('')
   const pending = new Set(draft.pendingFlags || [])
 
   const update = (path, value) => {
@@ -75,7 +78,41 @@ export default function ParseReview({ parsed, onSave, onBack }) {
     if (kind === 'certificates') {
       next.certificates.push('')
     }
+    if (kind === 'languages') {
+      next.languages.push('')
+    }
     setDraft(next)
+  }
+
+  const readJdImage = (event) => {
+    const file = event.target.files?.[0]
+    if (!file) return
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setJdError('请选择 JPG、PNG 或 WebP 格式的岗位 JD 图片')
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () => update('target.jdImageDataUrl', reader.result)
+    reader.onerror = () => setJdError('岗位 JD 图片读取失败')
+    reader.readAsDataURL(file)
+  }
+
+  const analyzeJd = async () => {
+    const imageUrl = draft.target?.jdImageDataUrl
+    if (!imageUrl) {
+      setJdError('请先上传岗位 JD 图片')
+      return
+    }
+    setJdBusy(true)
+    setJdError('')
+    try {
+      const text = await analyzeJdImage(imageUrl)
+      update('target.jd', text)
+    } catch (err) {
+      setJdError(err instanceof Error ? err.message : '岗位 JD 识别失败')
+    } finally {
+      setJdBusy(false)
+    }
   }
 
   const removeItem = (kind, index) => {
@@ -110,7 +147,8 @@ export default function ParseReview({ parsed, onSave, onBack }) {
         experience: draft.experience?.length ? draft.experience : fallback.experience,
         projects: draft.projects?.length ? draft.projects : fallback.projects,
         skills: draft.skills?.length ? draft.skills : fallback.skills,
-        certificates: draft.certificates?.length ? draft.certificates : fallback.certificates
+        certificates: draft.certificates?.length ? draft.certificates : fallback.certificates,
+        languages: draft.languages?.length ? draft.languages : fallback.languages
       }
       await saveResume(resume)
       onSave(resume)
@@ -260,6 +298,21 @@ export default function ParseReview({ parsed, onSave, onBack }) {
               添加证书
             </button>
           </div>
+          <div className="cert-editor">
+            <strong>语言</strong>
+            {(draft.languages || []).map((lang, idx) => (
+              <div className="cert-row" key={idx}>
+                <Field label={`语言 ${idx + 1}`} value={lang || ''} pending={pending.has(`languages.${idx}`)} onChange={(v) => update(`languages.${idx}`, v)} />
+                <button className="icon-btn danger" onClick={() => removeItem('languages', idx)} aria-label="删除语言">
+                  <Trash2 size={15} />
+                </button>
+              </div>
+            ))}
+            <button className="btn btn-ghost btn-sm" onClick={() => addItem('languages')}>
+              <Plus size={15} />
+              添加语言
+            </button>
+          </div>
         </Block>
 
         <Block title="自我评价与客户需求">
@@ -271,6 +324,17 @@ export default function ParseReview({ parsed, onSave, onBack }) {
             <Field label="期望月薪" value={draft.target?.salary || ''} pending={pending.has('target.salary')} onChange={(v) => update('target.salary', v)} />
             <Field label="求职类型" value={draft.target?.jobType || '全职'} pending={pending.has('target.jobType')} onChange={(v) => update('target.jobType', v)} />
             <Field className="field-wide" label="岗位 JD" textarea rows={3} value={draft.target?.jd || ''} pending={pending.has('target.jd')} onChange={(v) => update('target.jd', v)} />
+            <label className="photo-upload">
+              <span>岗位 JD 图片</span>
+              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={readJdImage} />
+            </label>
+            {draft.target?.jdImageDataUrl && (
+              <img className="photo-preview" src={draft.target.jdImageDataUrl} alt="岗位 JD 图片预览" />
+            )}
+            <button className="btn btn-ghost btn-sm" disabled={jdBusy} onClick={analyzeJd}>
+              {jdBusy ? '识别中' : 'AI 识别 JD 图片'}
+            </button>
+            {jdError && <p className="import-error" role="alert">{jdError}</p>}
             <Field className="field-wide" label="客户备注" textarea rows={2} value={draft.target?.notes || ''} pending={pending.has('target.notes')} onChange={(v) => update('target.notes', v)} />
           </div>
         </Block>

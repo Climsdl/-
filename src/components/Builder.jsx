@@ -26,6 +26,7 @@ import { templates } from '../data/templates.js'
 import { optimizeAll, optimizeSection } from '../lib/aiEngine.js'
 import { optimizeWithAI } from '../lib/deepseek.js'
 import { exportPdf, exportWord } from '../lib/exporters.js'
+import { analyzeJdImage } from '../lib/vision.js'
 import AiPanel from './AiPanel.jsx'
 import ResumeDocument from './ResumeDocument.jsx'
 
@@ -124,6 +125,8 @@ export default function Builder({ resume, onUpdate, onBack }) {
   const [exporting, setExporting] = useState('')
   const [saving, setSaving] = useState(false)
   const [photoError, setPhotoError] = useState('')
+  const [jdBusy, setJdBusy] = useState(false)
+  const [jdError, setJdError] = useState('')
   const exportNodeRef = useRef(null)
 
   const commit = (nextResume) => {
@@ -158,6 +161,40 @@ export default function Builder({ resume, onUpdate, onBack }) {
     }
     reader.onerror = () => setPhotoError('照片读取失败，请重试')
     reader.readAsDataURL(selected)
+  }
+
+  const handleJdImageUpload = (event) => {
+    const selected = event.target.files?.[0]
+    event.target.value = ''
+    if (!selected) return
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(selected.type)) {
+      setJdError('请选择 JPG、PNG 或 WebP 格式的岗位 JD 图片')
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () => {
+      updateField('target.jdImageDataUrl', reader.result)
+      setJdError('')
+    }
+    reader.onerror = () => setJdError('岗位 JD 图片读取失败')
+    reader.readAsDataURL(selected)
+  }
+
+  const analyzeJd = async () => {
+    if (!resume.target.jdImageDataUrl) {
+      setJdError('请先上传岗位 JD 图片')
+      return
+    }
+    setJdBusy(true)
+    setJdError('')
+    try {
+      const text = await analyzeJdImage(resume.target.jdImageDataUrl)
+      updateField('target.jd', text)
+    } catch (err) {
+      setJdError(err instanceof Error ? err.message : '岗位 JD 识别失败')
+    } finally {
+      setJdBusy(false)
+    }
   }
 
   const pendingFor = (path) => {
@@ -478,6 +515,10 @@ export default function Builder({ resume, onUpdate, onBack }) {
     if (kind === 'certificates') {
       next.certificates.push('')
     }
+    if (kind === 'languages') {
+      if (!next.languages) next.languages = ['']
+      next.languages.push('')
+    }
     commit(next)
   }
 
@@ -692,6 +733,26 @@ export default function Builder({ resume, onUpdate, onBack }) {
           添加证书
         </button>
       </div>
+      <div className="cert-editor">
+        <strong>语言</strong>
+        {(resume.languages || []).map((lang, idx) => (
+          <div className="cert-row" key={idx}>
+            <Field
+              pendingLabel={pendingFor(`languages.${idx}`)}
+              label={`语言 ${idx + 1}`}
+              value={lang}
+              onChange={(v) => updateField(`languages.${idx}`, v)}
+            />
+            <button className="icon-btn danger" onClick={() => removeItem('languages', idx)} aria-label="删除语言">
+              <Trash2 size={16} />
+            </button>
+          </div>
+        ))}
+        <button className="btn btn-ghost btn-sm" onClick={() => addItem('languages')}>
+          <Plus size={15} />
+          添加语言
+        </button>
+      </div>
     </>
   )
 
@@ -723,6 +784,19 @@ export default function Builder({ resume, onUpdate, onBack }) {
           value={resume.target.jd}
           onChange={(v) => updateField('target.jd', v)}
         />
+      </div>
+      <div className="field-wide">
+        <label className="photo-upload">
+          <span>岗位 JD 图片</span>
+          <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleJdImageUpload} />
+        </label>
+        {resume.target.jdImageDataUrl && (
+          <img className="photo-preview" src={resume.target.jdImageDataUrl} alt="岗位 JD 图片预览" />
+        )}
+        <button className="btn btn-ghost btn-sm" disabled={jdBusy} onClick={analyzeJd}>
+          {jdBusy ? '识别中' : 'AI 识别 JD 图片'}
+        </button>
+        {jdError && <p className="import-error" role="alert">{jdError}</p>}
       </div>
       <div className="field-wide">
         <Field

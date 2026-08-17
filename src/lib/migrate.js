@@ -85,6 +85,12 @@ function normalizeLegacyRow(row) {
         : []
       return list.length ? list : blank.certificates
     })(),
+    languages: (() => {
+      const list = Array.isArray(row.languages)
+        ? row.languages.map((item) => String(item || '')).filter(Boolean)
+        : []
+      return list.length ? list : blank.languages
+    })(),
     target: { ...blank.target, ...(row.target || {}) },
     pendingFlags: Array.isArray(row.pendingFlags) ? row.pendingFlags : []
   }

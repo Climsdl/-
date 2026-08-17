@@ -11,6 +11,11 @@ export default defineConfig({
         target: 'https://api.deepseek.com',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api\/deepseek/, '')
+      },
+      '/api/zhipu': {
+        target: 'https://open.bigmodel.cn/api/paas/v4',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api\/zhipu/, '')
       }
     }
   },
@@ -22,6 +27,11 @@ export default defineConfig({
         target: 'https://api.deepseek.com',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api\/deepseek/, '')
+      },
+      '/api/zhipu': {
+        target: 'https://open.bigmodel.cn/api/paas/v4',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api\/zhipu/, '')
       }
     }
   }

@@ -34,6 +34,7 @@ export function createBlankResume(overrides = {}) {
       { id: uid(), name: '', level: 80 }
     ],
     certificates: [''],
+    languages: [''],
     evaluation: '',
     target: {
       role: '',
@@ -42,6 +43,7 @@ export function createBlankResume(overrides = {}) {
       salary: '',
       jobType: '全职',
       jd: '',
+      jdImageDataUrl: '',
       notes: ''
     },
     pendingFlags: [],

@@ -22,6 +22,7 @@ export const PARSE_SCHEMA = {
   ],
   skills: [{ name: '', level: 80 }],
   certificates: [''],
+  languages: [''],
   evaluation: '',
   pendingFlags: []
 }
